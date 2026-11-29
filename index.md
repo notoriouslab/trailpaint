@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.8.4
+Version: 1.9.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -140,6 +140,10 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.9.0 Hand-Drawn Terrain (2026-11)
+
+Every map now shows hand-drawn relief on top of the basemap: banded hillshade lit from the northwest and fine contour lines, drawn in the browser from open elevation data (Terrain Tiles, SRTM 30 m). 地圖自動疊上手繪風的山影與等高線，資料來自開放高程圖磚，在瀏覽器內即時繪製。It appears from zoom 5 to 15 on every basemap, sits under historical overlays, carries into PNG export, and can be switched off in the basemap menu (the choice is remembered). Exports now also keep a historical overlay's opacity instead of drawing it fully opaque.
 
 ## v1.8.4 Story Pages You Can Read (2026-11)
 

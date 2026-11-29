@@ -4,7 +4,7 @@
 
 > **手描き風ルートマップ作成ツール** — 旅をひとつの物語る地図に。バックエンド不要、PWA インストール対応、三言語自動判定。
 
-[![Version](https://img.shields.io/badge/version-1.8.4-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.9.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -62,7 +62,7 @@ GPS 付きで撮影 → ドラッグ＆ドロップ → 座標・時系列・逆
 
 ### 🗺️ 手で描く
 
-地名検索、スポット追加、手描き風ルート描画。スマホはタップで追加、デスクトップはツールドックとプロパティパネルで快適に。
+地名検索、スポット追加、手描き風ルート描画。スマホはタップで追加、デスクトップはツールドックとプロパティパネルで快適に。地図には手描き風の陰影と等高線が自動で重なります（ベースマップメニューでオフ可）。
 
 ![インポート画面 — よく使う操作を上部に、他形式は折りたたみ](./examples/import-wizard.jpg)
 

@@ -4,7 +4,7 @@
 
 > **手繪風路線地圖工具** — 把一趟旅程變成一張會說故事的插畫地圖。零後端、PWA 可裝機、三語自動偵測。
 
-[![Version](https://img.shields.io/badge/version-1.8.4-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.9.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -62,7 +62,7 @@ TrailPaint 的使用節奏是三步：**先收集，再編輯，最後分享**�
 
 ### 🗺️ 手動繪製
 
-搜尋地點、加景點、畫手繪風路線。手機上點地圖任意處即彈出「在此加景點」，桌機有完整工具列與屬性面板。
+搜尋地點、加景點、畫手繪風路線。手機上點地圖任意處即彈出「在此加景點」，桌機有完整工具列與屬性面板。地圖自動疊上手繪風的山影與等高線（底圖選單可關）。
 
 ![匯入視窗 — 高頻動作置頂，其他格式收合](./examples/import-wizard.jpg)
 
