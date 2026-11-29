@@ -1,4 +1,4 @@
-import type { Spot } from '../models/types';
+import type { Project, Spot } from '../models/types';
 
 /**
  * Compute the center + zoom to fit a bounding box of latlng points.
@@ -68,4 +68,21 @@ export function spreadNewSpotOffsets(existing: Spot[], newSpots: Spot[]): Spot[]
     const pos = SPREAD_POSITIONS[(nth - 1) % SPREAD_POSITIONS.length];
     return { ...s, cardOffset: { ...pos } };
   });
+}
+
+/**
+ * Undo history equality: true when two projects differ only in the map view
+ * (center, zoom). Panning or zooming writes the view into the project on every
+ * moveend; without this each pan became an undo step, so undoing one spot took
+ * several presses. Store updates are immutable, so unchanged fields keep their
+ * references and a shallow comparison is enough.
+ */
+export function sameProjectIgnoringView(a: Project, b: Project): boolean {
+  if (a === b) return true;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (k === 'center' || k === 'zoom') continue;
+    if (a[k as keyof Project] !== b[k as keyof Project]) return false;
+  }
+  return true;
 }

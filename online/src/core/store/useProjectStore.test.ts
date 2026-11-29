@@ -262,3 +262,20 @@ describe('addSpot — optional title parameter (PR #2)', () => {
     expect(spots[0].title).toBe('spot.defaultTitle 1');
   });
 });
+
+describe('undo history', () => {
+  beforeEach(() => {
+    resetStore();
+    useProjectStore.temporal.getState().clear();
+  });
+
+  it('does not record map pans and zooms, so one undo removes the last spot', () => {
+    const { addSpot, setMapView } = useProjectStore.getState();
+    addSpot([25, 121]);
+    setMapView([25.1, 121.1], 11);
+    setMapView([25.2, 121.2], 12);
+    expect(useProjectStore.temporal.getState().pastStates.length).toBe(1);
+    useProjectStore.temporal.getState().undo();
+    expect(useProjectStore.getState().project.spots.length).toBe(0);
+  });
+});

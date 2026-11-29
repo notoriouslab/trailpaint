@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeBoundingBoxCenter, renumberSpots, spreadNewSpotOffsets } from './storeHelpers';
-import type { Spot } from '../models/types';
+import { computeBoundingBoxCenter, renumberSpots, sameProjectIgnoringView, spreadNewSpotOffsets } from './storeHelpers';
+import type { Project, Spot } from '../models/types';
 import { DEFAULT_CARD_OFFSET } from '../models/types';
 
 function mkSpot(overrides: Partial<Spot> = {}): Spot {
@@ -116,5 +116,22 @@ describe('renumberSpots', () => {
     const spots = [mkSpot({ num: 7 })];
     renumberSpots(spots);
     expect(spots[0].num).toBe(7);
+  });
+});
+
+describe('sameProjectIgnoringView', () => {
+  const base: Project = { version: 5, name: 'p', center: [25, 121], zoom: 10, spots: [], routes: [] };
+
+  it('ignores a change of center or zoom', () => {
+    expect(sameProjectIgnoringView(base, { ...base, center: [26, 122], zoom: 12 })).toBe(true);
+  });
+
+  it('sees any other change, including added or removed fields', () => {
+    expect(sameProjectIgnoringView(base, { ...base, spots: [] })).toBe(false); // new array reference
+    expect(sameProjectIgnoringView(base, { ...base, name: 'q' })).toBe(false);
+    expect(sameProjectIgnoringView(base, { ...base, layout: 'site' })).toBe(false);
+    const noName: Partial<Project> = { ...base };
+    delete noName.name;
+    expect(sameProjectIgnoringView(base, noName as Project)).toBe(false);
   });
 });

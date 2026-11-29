@@ -13,7 +13,7 @@ import { t } from '../../i18n';
 
 import type { GpxData } from '../utils/gpxParser';
 import type { ImportResult } from '../utils/geojsonImport';
-import { computeBoundingBoxCenter, renumberSpots, spreadNewSpotOffsets } from './storeHelpers';
+import { computeBoundingBoxCenter, renumberSpots, sameProjectIgnoringView, spreadNewSpotOffsets } from './storeHelpers';
 import { compressImage } from '../hooks/useImageCompress';
 import { enqueueGeocode } from '../utils/geocodeQueue';
 
@@ -628,6 +628,8 @@ export const useProjectStore = create<ProjectState>()(
 }),
   {
     partialize: (state) => ({ project: state.project }),
+    // map pans and zooms are not undo steps
+    equality: (past, current) => sameProjectIgnoringView(past.project, current.project),
     limit: 50,
   },
 ));
