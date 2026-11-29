@@ -93,12 +93,18 @@ export function shadeAt(
   return Math.max(0, Math.min(1, s));
 }
 
+/** Hand-drawn ink on light paper: 2D relief on light basemaps and the 3D block's lines. */
+export const RELIEF_INK = '#3b2f22';
+
+/** Lower edges of bands 0, 1, 2 as `shade − SHADE_FLAT` (D3; the diorama shader uses the same). */
+export const BAND_EDGES = [-0.05, -0.15, -0.3] as const;
+
 /** D3 bands by darkness relative to flat ground; intervals are [low, high). */
 export function shadeBand(shade: number): 0 | 1 | 2 | 3 {
   const d = shade - SHADE_FLAT;
-  if (d >= -0.05) return 0;
-  if (d >= -0.15) return 1;
-  if (d >= -0.3) return 2;
+  if (d >= BAND_EDGES[0]) return 0;
+  if (d >= BAND_EDGES[1]) return 1;
+  if (d >= BAND_EDGES[2]) return 2;
   return 3;
 }
 

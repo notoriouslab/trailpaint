@@ -1,0 +1,114 @@
+/**
+ * 029 D7/D9 — everything the diorama needs before the first frame:
+ * block extent → DEM tiles (with progress) → heights, exaggeration, base;
+ * in parallel, land features when a Protomaps key exists → mask and trees.
+ * Network access is injected so this runs in tests.
+ */
+import type { Project } from '../core/models/types';
+import { DemCache, type FetchTile } from '../core/terrain/demCache';
+import { terrariumSource } from '../core/terrain/elevationSource';
+import { smooth3 } from '../core/terrain/relief';
+import { baseZ, dioramaContourInterval, dioramaExtent, exaggeration, gridSize, isNarrowViewport, pickDemZoom, type DioramaExtent } from './extent';
+import { buildMosaic, sampleHeights, scenePoint } from './dem';
+import { fetchLandFeatures, rasterizeMask, type FetchBuffer } from './landMask';
+import { coveringTiles } from './tiles';
+import { placeTrees } from './trees';
+
+export const MASK_SIZE = 512;
+// doubled after T10: at 2500 a wood read as scattered dots
+const TREES_DESKTOP = 5000;
+const TREES_PHONE = 2400;
+const SMOOTH_PASSES = 2;
+
+export interface Scene {
+  extent: DioramaExtent;
+  grid: number;
+  heights: Float32Array;
+  exag: number;
+  baseZ: number;
+  /** Highest exaggerated surface point (scene metres). */
+  zTop: number;
+  contour: { minor: number; major: number };
+  mask: Uint8ClampedArray | null;
+  /** x, y, z per tree, scene metres. */
+  treeOffsets: Float32Array;
+  treeHeight: number;
+}
+
+export interface LoadOptions {
+  viewportWidth: number;
+  protomapsKey?: string;
+  fetchDemPixels: FetchTile;
+  fetchBuffer: FetchBuffer;
+  onProgress?: (done: number, total: number) => void;
+}
+
+function seedOf(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Null when nothing is visible or any DEM tile fails (the caller offers retry). */
+export async function loadScene(project: Project, opts: LoadOptions): Promise<Scene | null> {
+  const extent = dioramaExtent(project);
+  if (!extent) return null;
+  const grid = gridSize(opts.viewportWidth);
+  const side = extent.sideMeters;
+  const z = pickDemZoom(side, grid, extent.center[0]);
+  const tiles = coveringTiles(extent, z);
+
+  // a fresh cache per load: DemCache never retries a failed tile
+  const cache = new DemCache(terrariumSource, opts.fetchDemPixels, Math.max(64, tiles.length));
+  let done = 0;
+  opts.onProgress?.(0, tiles.length);
+  const demP = Promise.all(
+    tiles.map((t) =>
+      cache.get(z, t.x, t.y).then((g) => {
+        opts.onProgress?.(++done, tiles.length);
+        return g;
+      }),
+    ),
+  );
+  const landP = opts.protomapsKey
+    ? fetchLandFeatures(extent, opts.protomapsKey, opts.fetchBuffer).catch((err: unknown) => {
+        // terrain still renders, just without woods, water and trees
+        console.warn('diorama: land features unavailable', err);
+        return null;
+      })
+    : Promise.resolve(null);
+  const [grids, land] = await Promise.all([demP, landP]);
+  if (grids.some((g) => g === null)) return null;
+
+  let heights = sampleHeights(buildMosaic(tiles, grids as Float32Array[], z), extent, grid);
+  // 30 m SRTM upsampled onto the grid carries noise and city blocks that the
+  // banded shading turns into a pebbled surface (T10 screenshots)
+  for (let k = 0; k < SMOOTH_PASSES; k++) heights = smooth3(heights, grid);
+  const exag = exaggeration(heights, side);
+  let lo = Infinity, hi = -Infinity;
+  for (const h of heights) {
+    if (h < lo) lo = h;
+    if (h > hi) hi = h;
+  }
+
+  const mask = land && land.length > 0 ? rasterizeMask(land, MASK_SIZE) : null;
+  const uvTrees = mask
+    ? placeTrees(mask, MASK_SIZE, side, isNarrowViewport(opts.viewportWidth) ? TREES_PHONE : TREES_DESKTOP, seedOf(project.name))
+    : [];
+  const treeOffsets = new Float32Array(uvTrees.length * 3);
+  uvTrees.forEach(([u, v], k) => treeOffsets.set(scenePoint(heights, grid, side, exag, u, v), k * 3));
+
+  return {
+    extent,
+    grid,
+    heights,
+    exag,
+    baseZ: baseZ(lo, side, exag),
+    zTop: hi * exag,
+    contour: dioramaContourInterval(side),
+    mask,
+    treeOffsets,
+    // 1.5 % of the side (T10 follow-up, was 1 %): visible at any block size up to 10 km
+    treeHeight: Math.max(27, side * 0.015),
+  };
+}

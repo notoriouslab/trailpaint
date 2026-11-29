@@ -298,6 +298,10 @@ export default {
 
   // Player
   'player.title': 'TrailPaint ストーリープレイヤー',
+  'player.diorama.on': '立体',
+  'player.diorama.off': '平面',
+  'player.diorama.loading': '立体地形を準備中',
+  'player.diorama.lost': '3D表示が停止しました。タップして再試行',
   'player.landing.desc': '.trailpaint.json ファイルをここにドロップ、またはファイルを選択',
   'player.landing.btn': 'ファイルを選択',
   'player.error.timeout': '読み込みがタイムアウトしました。再読み込みしてください',

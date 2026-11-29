@@ -10,6 +10,8 @@ import { t } from '../i18n';
 import PlayerMap from './PlayerMap';
 import SpotListPanel from './SpotListPanel';
 import PlaybackControl from './PlaybackControl';
+import DioramaToggle from './DioramaToggle';
+import DioramaSlot from './DioramaSlot';
 
 /** Compilation id format: kebab-case alphanumerics, prevents path injection. */
 function isValidCompilationId(id: string): boolean {
@@ -26,6 +28,11 @@ export default function PlayerApp() {
   const setCurrentYear = usePlayerStore((s) => s.setCurrentYear);
   const setShareBase = usePlayerStore((s) => s.setShareBase);
   const loadSeq = usePlayerStore((s) => s.loadSeq);
+  // 029 D6: the 3D view is session state for the story loaded at this loadSeq;
+  // loading another story returns to 2D without an effect.
+  const [dioramaSeq, setDioramaSeq] = useState<number | null>(null);
+  const diorama = dioramaSeq === loadSeq;
+  const exitDiorama = useCallback(() => setDioramaSeq(null), []);
 
   // URL params
   const [params] = useState(() => new URLSearchParams(window.location.search));
@@ -334,7 +341,12 @@ export default function PlayerApp() {
       <div className="player-main">
         <SpotListPanel />
         <div className="player-map-area">
-          <PlayerMap key={loadSeq} />
+          {diorama ? <DioramaSlot onExit={exitDiorama} /> : <PlayerMap key={loadSeq} />}
+          <DioramaToggle
+            project={project}
+            active={diorama}
+            onToggle={() => setDioramaSeq(diorama ? null : loadSeq)}
+          />
         </div>
       </div>
       <PlaybackControl />

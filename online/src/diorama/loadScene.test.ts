@@ -1,0 +1,74 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { Project } from '../core/models/types';
+import { TILE_SIZE } from '../core/terrain/elevationSource';
+import { loadScene } from './loadScene';
+
+const ROOT = resolve(__dirname, '../../..');
+const passion: Project = JSON.parse(readFileSync(resolve(ROOT, 'stories/passion-week/passion.trailpaint.json'), 'utf8'));
+
+/** Terrarium-encoded flat tile at `metres`. */
+function flatTile(metres: number): Uint8ClampedArray {
+  const v = metres + 32768;
+  const px = new Uint8ClampedArray(TILE_SIZE * TILE_SIZE * 4);
+  for (let i = 0; i < px.length; i += 4) {
+    px[i] = Math.floor(v / 256);
+    px[i + 1] = Math.floor(v) % 256;
+    px[i + 3] = 255;
+  }
+  return px;
+}
+
+describe('loadScene', () => {
+  it('builds a scene from DEM tiles and reports progress to the total', async () => {
+    const progress: Array<[number, number]> = [];
+    const urls: string[] = [];
+    const scene = await loadScene(passion, {
+      viewportWidth: 1280,
+      fetchDemPixels: async (url) => {
+        urls.push(url);
+        return flatTile(750);
+      },
+      fetchBuffer: async () => {
+        throw new Error('no land without a key');
+      },
+      onProgress: (d, t) => progress.push([d, t]),
+    });
+    expect(scene).not.toBeNull();
+    expect(scene!.grid).toBe(256);
+    expect(scene!.heights[0]).toBeCloseTo(750);
+    // flat: relief 0 → exaggeration at its cap (2); base 8 % of the side below
+    expect(scene!.exag).toBe(2);
+    expect(scene!.baseZ).toBeCloseTo(750 * 2 - 0.08 * scene!.extent.sideMeters);
+    expect(scene!.mask).toBeNull();
+    expect(scene!.treeOffsets.length).toBe(0);
+    expect(scene!.contour.minor).toBe(20);
+    const total = progress[0][1];
+    expect(urls.length).toBe(total);
+    expect(urls.every((u) => u.includes('/terrarium/13/'))).toBe(true);
+    expect(progress[progress.length - 1]).toEqual([total, total]);
+  });
+
+  it('returns null when a DEM tile fails', async () => {
+    let n = 0;
+    const scene = await loadScene(passion, {
+      viewportWidth: 1280,
+      fetchDemPixels: async () => {
+        if (n++ === 0) throw new Error('404');
+        return flatTile(10);
+      },
+      fetchBuffer: async () => new ArrayBuffer(0),
+    });
+    expect(scene).toBeNull();
+  });
+
+  it('uses the phone grid on narrow viewports', async () => {
+    const scene = await loadScene(passion, {
+      viewportWidth: 390,
+      fetchDemPixels: async () => flatTile(10),
+      fetchBuffer: async () => new ArrayBuffer(0),
+    });
+    expect(scene!.grid).toBe(192);
+  });
+});

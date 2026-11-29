@@ -298,6 +298,10 @@ export default {
 
   // Player
   'player.title': 'TrailPaint Story Player',
+  'player.diorama.on': '3D',
+  'player.diorama.off': '2D',
+  'player.diorama.loading': 'Preparing 3D terrain',
+  'player.diorama.lost': '3D view stopped. Tap to retry',
   'player.landing.desc': 'Drop a .trailpaint.json file here, or choose a file to load',
   'player.landing.btn': 'Choose File',
   'player.error.timeout': 'Loading timed out, please refresh',

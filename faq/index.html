@@ -31,6 +31,8 @@
         "acceptedAnswer": { "@type": "Answer", "text": "不會上傳編輯資料。TrailPaint 是純前端工具，所有專案資料存在瀏覽器 localStorage。只有地圖圖磚、反向地理編碼（Photon / Nominatim）、海拔查詢等地圖功能會呼叫外部服務，由使用者主動觸發，不含個人資料。只有當使用者主動按「複製分享連結」才會把專案送到 trailpaint.org 的 Cloudflare Workers + KV（TTL 90 天）。" } },
       { "@type": "Question", "name": "如何從照片批次建立景點？",
         "acceptedAnswer": { "@type": "Answer", "text": "點「匯入」→「匯入照片」→ 選取或拖曳最多 20 張照片（JPEG / HEIC 皆可）。TrailPaint 會讀取 EXIF GPS 座標自動建立景點，無 GPS 的照片會放在「待定位」分組，拖曳即可設定位置。Photon（預設）或 Nominatim 反向地理編碼會自動補上地名作為景點標題。" } },
+      { "@type": "Question", "name": "地形資料從哪來、準確嗎？",
+        "acceptedAnswer": { "@type": "Answer", "text": "手繪地形層與「立體」視角的高程來自 AWS 開放資料 Terrain Tiles（Terrarium 格式）。台灣一帶主要是 SRTM，解析度約 30 m；美國用 USGS 3DEP，其他地區混合 GMTED 等來源。30 m 的網格會把窄谷、峭壁與瀑布抹平；立體視角另外做了平滑，並自動放大垂直比例（最多 2 倍）讓平緩地形看得出起伏。適合看地勢，不適合當登山導航或量測。立體視角的林地與水域來自 OpenStreetMap（Protomaps 向量圖磚）。" } },
       { "@type": "Question", "name": "支援哪些匯入與匯出格式？",
         "acceptedAnswer": { "@type": "Answer", "text": "匯入：.trailpaint 專案檔、照片 EXIF（JPEG / HEIC）、KML（Google My Maps）、GeoJSON（geojson.io / Google Takeout）、GPX（登山 App）、截圖底圖。匯出：PNG 多比例插畫、.trailpaint 完整備份、GeoJSON / KML 純地理結構（給 Google My Maps、Google Earth、Gaia GPS 用）、分享連結、Player 嵌入 HTML。" } },
       { "@type": "Question", "name": "分享連結會過期嗎？",
@@ -137,6 +139,14 @@
           <p><strong>匯入</strong>：.trailpaint 專案檔、照片 EXIF（JPEG / HEIC）、KML（Google My Maps）、GeoJSON（geojson.io / Google Takeout）、GPX（登山 App）、截圖底圖。</p>
           <p><strong>匯出</strong>：PNG 多比例插畫、.trailpaint 完整備份、GeoJSON / KML 純地理結構（給 Google My Maps、Google Earth、Gaia GPS 用）、分享連結、Player 嵌入 HTML。</p>
           <p>詳見 <a href="/features/import/">匯入功能</a> 與 <a href="/features/export/">匯出功能</a>。</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>地形資料從哪來、準確嗎？</summary>
+        <div class="faq-body">
+          <p>手繪地形層與「立體」視角的高程來自 AWS 開放資料 <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>（Terrarium 格式）。台灣一帶主要是 SRTM，解析度約 30 m；美國用 USGS 3DEP，其他地區混合 GMTED 等來源。</p>
+          <p>30 m 的網格會把窄谷、峭壁與瀑布抹平；立體視角另外做了平滑，並自動放大垂直比例（最多 2 倍）讓平緩地形看得出起伏。適合看地勢，不適合當登山導航或量測。立體視角的林地與水域來自 OpenStreetMap（Protomaps 向量圖磚）。</p>
         </div>
       </details>
 

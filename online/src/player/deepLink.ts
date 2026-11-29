@@ -1,6 +1,7 @@
 import type { Project, Spot } from '../core/models/types';
 import { effectiveEraMode, eraVisible } from '../map/eraFade';
 import { initialYear } from './initialYear';
+import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
 
 /**
  * 027: links to one spot at one year.
@@ -60,7 +61,7 @@ export function resolveFocus(project: Project, link: DeepLink): { index: number 
   let index = resolveSpotIndex(project, link.spot);
   if (index !== null) {
     const spot = project.spots[index];
-    const hidden = project.routes.some((r) => r.hidden && r.spotIds?.includes(spot.id));
+    const hidden = hiddenSpotIdsOf(project.routes).has(spot.id);
     const site = project.layout === 'site'
       && !eraVisible(spot.era, year ?? initialYear(project), effectiveEraMode(project));
     if (hidden || site) index = null;

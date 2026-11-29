@@ -1,0 +1,358 @@
+/**
+ * 029 ② — the story's ground as a rotatable block (D6–D12).
+ *
+ * Reads nothing from any store: the Player passes the project and playback
+ * state in, so the same view can later serve export or the Editor (D6).
+ * Draws only when the camera, data or selection changes (no animation loop).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { EraMode, Project, Spot } from '../core/models/types';
+import { eraOpacity, eraVisible } from '../map/eraFade';
+import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
+import { PROTOMAPS_KEY } from '../map/basemaps';
+import { makeFetchPixels } from '../map/terrain/computeTile';
+import { TILE_SIZE } from '../core/terrain/elevationSource';
+import { t } from '../i18n';
+import SpotCardContent from '../player/SpotCardContent';
+import { spotPinStyle, SPOT_PIN_SIZE } from '../player/spotPin';
+import { toBlockUV } from './extent';
+import { densifyRoute, scenePoint } from './dem';
+import { orthoViewMatrix, project as projectPoint, type BlockFrame } from './camera';
+import { DEFAULT_CAMERA, panBy, rotate, zoomBy, type CameraState } from './cameraControl';
+import { buildTerrainMesh, meshAux } from './mesh';
+import { loadScene, MASK_SIZE, type Scene } from './loadScene';
+import { TerrainProgram } from './gl/terrainProgram';
+import { RouteProgram, type RoutePath } from './gl/routeProgram';
+import { TreeProgram } from './gl/treeProgram';
+import './diorama.css';
+
+export interface DioramaProps {
+  project: Project; // read only
+  currentYear: number;
+  eraMode: EraMode;
+  activeIndex: number | null;
+  onSelect(index: number): void;
+}
+
+type LoadState =
+  | { status: 'loading'; done: number; total: number }
+  | { status: 'error' }
+  | { status: 'ready'; scene: Scene };
+
+const MAX_DPR = 2;
+const MIN_PIN_OPACITY = 0.6;
+
+export default function DioramaView(props: DioramaProps) {
+  // a new attempt remounts everything: fresh DEM cache and a fresh canvas/context
+  const [attempt, setAttempt] = useState(0);
+  return <DioramaInner key={attempt} {...props} onRetry={() => setAttempt((a) => a + 1)} />;
+}
+
+function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, onRetry }: DioramaProps & { onRetry(): void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pinRefs = useRef(new Map<number, HTMLDivElement>());
+  const camRef = useRef<CameraState>(DEFAULT_CAMERA);
+  const drawRef = useRef<() => void>(() => {});
+  const frameReq = useRef(0);
+  const [load, setLoad] = useState<LoadState>({ status: 'loading', done: 0, total: 0 });
+  const [lost, setLost] = useState(false);
+  const [glEpoch, setGlEpoch] = useState(0);
+  const [closedCard, setClosedCard] = useState<number | null>(null);
+  // a closed card reopens once the selection moves on (render-time reset, not an effect)
+  const [cardFor, setCardFor] = useState(activeIndex);
+  if (cardFor !== activeIndex) {
+    setCardFor(activeIndex);
+    setClosedCard(null);
+  }
+  const pxPerMeter = useRef(1); // screen scale at the look-at point, set on each draw
+
+  const requestDraw = useCallback(() => {
+    if (frameReq.current) return;
+    frameReq.current = requestAnimationFrame(() => {
+      frameReq.current = 0;
+      drawRef.current();
+    });
+  }, []);
+
+  /* ── data ── */
+  useEffect(() => {
+    let cancelled = false;
+    const ctx = document.createElement('canvas');
+    ctx.width = TILE_SIZE;
+    ctx.height = TILE_SIZE;
+    const c2d = ctx.getContext('2d', { willReadFrequently: true })!;
+    loadScene(project, {
+      viewportWidth: window.innerWidth, // D7: the device's width decides the phone budget
+      protomapsKey: PROTOMAPS_KEY,
+      fetchDemPixels: makeFetchPixels(() => c2d),
+      fetchBuffer: async (url) => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`land ${res.status}`);
+        return res.arrayBuffer();
+      },
+      onProgress: (done, total) => {
+        if (!cancelled) setLoad({ status: 'loading', done, total });
+      },
+    })
+      .then((scene) => {
+        if (!cancelled) setLoad(scene ? { status: 'ready', scene } : { status: 'error' });
+      })
+      .catch((err: unknown) => {
+        console.warn('diorama: scene load failed', err);
+        if (!cancelled) setLoad({ status: 'error' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [project]);
+
+  const scene = load.status === 'ready' ? load.scene : null;
+
+  /* ── pins: visible spots, same rules as the 2D markers ── */
+  const pins = useMemo(() => {
+    if (!scene) return [];
+    const hidden = hiddenSpotIdsOf(project.routes);
+    const out: Array<{ index: number; spot: Spot; p: [number, number, number]; opacity: number }> = [];
+    project.spots.forEach((spot, index) => {
+      if (hidden.has(spot.id) || !eraVisible(spot.era, currentYear, eraMode)) return;
+      const [u, v] = toBlockUV(spot.latlng, scene.extent);
+      const p = scenePoint(scene.heights, scene.grid, scene.extent.sideMeters, scene.exag, u, v);
+      // same era rule as 2D, but never fainter than MIN_PIN_OPACITY: the 3D view
+      // has no time slider to bring a faded spot back (T10)
+      out.push({ index, spot, p, opacity: Math.max(MIN_PIN_OPACITY, eraOpacity(spot.era, currentYear)) });
+    });
+    return out;
+  }, [scene, project, currentYear, eraMode]);
+  const pinsRef = useRef(pins);
+
+  /* ── GL ── */
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!scene || !canvas) return;
+    // No context or a shader the driver rejects will not get better on retry:
+    // throw to the host's error boundary (the Player falls back to 2D).
+    const gl = canvas.getContext('webgl2', { antialias: true });
+    if (!gl) throw new Error('diorama: WebGL2 context unavailable');
+    const side = scene.extent.sideMeters;
+    const mesh = buildTerrainMesh(scene.heights, scene.grid, side, scene.exag, scene.baseZ);
+    const terrain = new TerrainProgram(gl, mesh, meshAux(scene.grid), scene.mask, MASK_SIZE);
+    const trees = new TreeProgram(gl, scene.treeOffsets, scene.treeHeight);
+    const paths: RoutePath[] = project.routes
+      .filter((r) => !r.hidden && r.pts.length > 1)
+      .map((r) => ({
+        points: densifyRoute(r.pts.map((p) => toBlockUV(p, scene.extent)), scene.grid, side).map((q) => ({
+          p: scenePoint(scene.heights, scene.grid, side, scene.exag, q.u, q.v, 2),
+          dist: q.dist,
+        })),
+      }));
+    const routes = new RouteProgram(gl, paths);
+    const frame: BlockFrame = { sideMeters: side, zMin: scene.baseZ, zMax: scene.zTop + scene.treeHeight };
+
+    /** Match the backing store to the CSS size; returns the device pixel ratio used. */
+    const resize = () => {
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      return dpr;
+    };
+
+    drawRef.current = () => {
+      if (gl.isContextLost()) return;
+      const dpr = resize();
+      const cssW = canvas.clientWidth || 1;
+      const cssH = canvas.clientHeight || 1;
+      const cam = camRef.current;
+      const m = orthoViewMatrix(cam.yaw, cam.pitch, cam.zoom, cam.pan, frame, cssW / cssH);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      terrain.draw({ matrix: m, exag: scene.exag, contourMinor: scene.contour.minor, contourMajor: scene.contour.major });
+      trees.draw(m);
+      // screen scale at the look-at point, for the dash pattern and panning
+      const mid = (frame.zMin + frame.zMax) / 2;
+      const yaw = (cam.yaw * Math.PI) / 180;
+      const a = projectPoint([cam.pan[0], cam.pan[1], mid], m, cssW, cssH);
+      const b = projectPoint([cam.pan[0] + Math.cos(yaw), cam.pan[1] - Math.sin(yaw), mid], m, cssW, cssH);
+      pxPerMeter.current = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      routes.draw({ matrix: m, viewport: [canvas.width, canvas.height], dpr, pxPerMeter: pxPerMeter.current * dpr });
+      for (const pin of pinsRef.current) {
+        const el = pinRefs.current.get(pin.index);
+        if (!el) continue;
+        const [x, y] = projectPoint(pin.p, m, cssW, cssH);
+        el.style.transform = `translate(${x - SPOT_PIN_SIZE / 2}px, ${y - SPOT_PIN_SIZE / 2}px)`;
+      }
+    };
+
+    const onLost = (e: Event) => {
+      e.preventDefault(); // without this, 'webglcontextrestored' never fires
+      setLost(true);
+    };
+    const onRestored = () => {
+      setLost(false);
+      setGlEpoch((n) => n + 1);
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
+    const ro = new ResizeObserver(() => requestDraw());
+    ro.observe(canvas);
+    requestDraw();
+
+    return () => {
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+      ro.disconnect();
+      drawRef.current = () => {};
+      // release GPU objects but keep the context: StrictMode re-runs this
+      // effect on the same canvas, and loseContext() would leave it unusable
+      terrain.dispose();
+      trees.dispose();
+      routes.dispose();
+    };
+  }, [scene, project, glEpoch, requestDraw]);
+
+  // selection, year or pin set changed → reposition pins (the draw runs on the next frame, after this)
+  useEffect(() => {
+    pinsRef.current = pins;
+    requestDraw();
+  }, [pins, activeIndex, requestDraw]);
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frameReq.current);
+      // StrictMode remounts with the same refs: a stale id would block every later requestDraw
+      frameReq.current = 0;
+    },
+    [],
+  );
+
+  /* ── input (D11) ── */
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const panMode = useRef(false);
+  const blockSide = scene?.extent.sideMeters ?? 1;
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // pointer already gone (synthetic or cancelled): drag still works without capture
+    }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    panMode.current = e.button === 2;
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    const pts = pointers.current;
+    if (pts.size === 1) {
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      camRef.current = panMode.current
+        ? panBy(camRef.current, dx, dy, pxPerMeter.current, blockSide)
+        : rotate(camRef.current, dx, dy);
+    } else if (pts.size === 2) {
+      const [a, b] = [...pts.entries()];
+      const other = a[0] === e.pointerId ? b[1] : a[1];
+      const before = Math.hypot(prev.x - other.x, prev.y - other.y);
+      const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+      let cam = before > 0 ? zoomBy(camRef.current, after / before, blockSide) : camRef.current;
+      // the centroid moves by half of this finger's motion
+      cam = panBy(cam, (e.clientX - prev.x) / 2, (e.clientY - prev.y) / 2, pxPerMeter.current, blockSide);
+      camRef.current = cam;
+    }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    requestDraw();
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+  };
+
+  // wheel needs a non-passive listener to stop the page from scrolling
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      camRef.current = zoomBy(camRef.current, Math.exp(-e.deltaY * 0.0015), blockSide);
+      requestDraw();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [blockSide, requestDraw]);
+
+  /* ── render ── */
+  const site = project.layout === 'site';
+  const activePin = activeIndex !== null ? pins.find((p) => p.index === activeIndex) : undefined;
+  const showCard = !site && activePin && closedCard !== activeIndex;
+
+  return (
+    <div className="diorama" onContextMenu={(e) => e.preventDefault()}>
+      {/* input lives on the canvas only: pins, card and buttons are siblings, so
+          their clicks, scrolls and double-clicks never reach the camera */}
+      <canvas
+        ref={canvasRef}
+        className="diorama__canvas"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={() => {
+          camRef.current = DEFAULT_CAMERA;
+          requestDraw();
+        }}
+      />
+
+      <div className="diorama__pins">
+        {pins.map((pin) => (
+          <div
+            key={pin.spot.id}
+            ref={(el) => {
+              if (el) pinRefs.current.set(pin.index, el);
+              else pinRefs.current.delete(pin.index);
+            }}
+            className="diorama__pin"
+            style={{ opacity: pin.opacity }}
+            onClick={() => {
+              setClosedCard(null);
+              onSelect(pin.index);
+            }}
+          >
+            <div style={spotPinStyle(activeIndex === pin.index)}>{pin.spot.num}</div>
+          </div>
+        ))}
+      </div>
+
+      {showCard && (
+        <div className="diorama__card">
+          <button className="diorama__card-close" aria-label="close" onClick={() => setClosedCard(activeIndex)}>
+            ×
+          </button>
+          <SpotCardContent key={activePin.spot.photo ?? ''} spot={activePin.spot} />
+        </div>
+      )}
+
+      {load.status === 'loading' && (
+        <div className="diorama__status">
+          {t('player.diorama.loading')}
+          {load.total > 0 && ` ${load.done}/${load.total}`}
+        </div>
+      )}
+      {(load.status === 'error' || lost) && (
+        <button className="diorama__status diorama__status--retry" onClick={onRetry}>
+          {t('player.diorama.lost')}
+        </button>
+      )}
+
+      {scene && (
+        <div className="diorama__attrib">
+          Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Terrain Tiles</a> (SRTM, USGS 3DEP, GMTED)
+          {scene.mask && ' · © OpenStreetMap contributors, Protomaps'}
+        </div>
+      )}
+    </div>
+  );
+}

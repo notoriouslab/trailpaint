@@ -298,6 +298,10 @@ export default {
 
   // Player
   'player.title': 'TrailPaint Story Player',
+  'player.diorama.on': '立體',
+  'player.diorama.off': '平面',
+  'player.diorama.loading': '正在準備立體地形',
+  'player.diorama.lost': '立體視角已停止，點此重試',
   'player.landing.desc': '拖曳 .trailpaint.json 到這裡，或選擇檔案載入',
   'player.landing.btn': '選擇檔案',
   'player.error.timeout': '載入逾時，請重新整理',

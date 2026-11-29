@@ -1,5 +1,6 @@
 import { MapContainer, ZoomControl, useMapEvents, useMap } from 'react-leaflet';
 import { useProjectStore } from '../core/store/useProjectStore';
+import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
 import { useEffect } from 'react';
 import SpotMarker from './SpotMarker';
 import RouteLayer from './RouteLayer';
@@ -86,12 +87,7 @@ function SpotMarkers() {
   const spots = useProjectStore((s) => s.project.spots);
   const routes = useProjectStore((s) => s.project.routes);
 
-  const hiddenSpotIds = new Set<string>();
-  routes.forEach((r) => {
-    if (r.hidden && r.spotIds) {
-      r.spotIds.forEach((id) => hiddenSpotIds.add(id));
-    }
-  });
+  const hiddenSpotIds = hiddenSpotIdsOf(routes);
 
   const visibleSpots = spots.filter((s) => !hiddenSpotIds.has(s.id));
 

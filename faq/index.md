@@ -44,6 +44,12 @@ TrailPaint 路小繪是一個免費、開源的瀏覽器工具，在真實地圖
 
 詳見 [匯入功能](https://trailpaint.org/features/import/) 與 [匯出功能](https://trailpaint.org/features/export/)。
 
+### 地形資料從哪來、準確嗎？
+
+手繪地形層與「立體」視角的高程來自 AWS 開放資料 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（Terrarium 格式）。台灣一帶主要是 SRTM，解析度約 30 m；美國用 USGS 3DEP，其他地區混合 GMTED 等來源。
+
+30 m 的網格會把窄谷、峭壁與瀑布抹平；立體視角另外做了平滑，並自動放大垂直比例（最多 2 倍）讓平緩地形看得出起伏。適合看地勢，不適合當登山導航或量測。立體視角的林地與水域來自 OpenStreetMap（Protomaps 向量圖磚）。
+
 ### 分享連結會過期嗎？
 
 會。後端 share link（`trailpaint.org/s/<id>`）TTL 90 天，90 天後自動失效。想永久保存要用備份功能下載 `.trailpaint` 專案檔，未來可重新匯入或再次產生分享連結。

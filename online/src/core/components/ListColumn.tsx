@@ -3,6 +3,7 @@ import SpotList from './SpotList';
 import SearchBox from './SearchBox';
 import { polylineDistance, formatDistance } from '../utils/geo';
 import { getRouteColor } from '../models/routes';
+import { hiddenSpotIdsOf } from '../utils/hiddenSpots';
 import { t } from '../../i18n';
 
 interface ListColumnProps {
@@ -26,12 +27,7 @@ export default function ListColumn({ onFlyTo, showSearch = true }: ListColumnPro
   const baseMode = useProjectStore((s) => s.baseMode);
   const mapCenter = useProjectStore((s) => s.project.center);
 
-  const hiddenSpotIds = new Set<string>();
-  routes.forEach((r) => {
-    if (r.hidden && r.spotIds) {
-      r.spotIds.forEach((id) => hiddenSpotIds.add(id));
-    }
-  });
+  const hiddenSpotIds = hiddenSpotIdsOf(routes);
 
   const visibleSpots = spots.filter((s) => !hiddenSpotIds.has(s.id));
 

@@ -1,4 +1,5 @@
 import type { Project } from '../models/types';
+import { hiddenSpotIdsOf } from './hiddenSpots';
 import type { GeoJsonFeatureCollection, GeoJsonFeature } from './geojsonImport';
 
 /**
@@ -12,12 +13,7 @@ import type { GeoJsonFeatureCollection, GeoJsonFeature } from './geojsonImport';
 export function projectToGeojson(project: Project): string {
   const features: GeoJsonFeature[] = [];
 
-  const hiddenSpotIds = new Set<string>();
-  project.routes.forEach((route) => {
-    if (route.hidden && route.spotIds) {
-      route.spotIds.forEach((id) => hiddenSpotIds.add(id));
-    }
-  });
+  const hiddenSpotIds = hiddenSpotIdsOf(project.routes);
 
   // Convert spots to Point features
   project.spots.forEach((spot) => {

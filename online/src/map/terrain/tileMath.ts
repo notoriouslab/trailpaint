@@ -58,8 +58,13 @@ export function resamplePadded(grid: Float32Array, x0: number, y0: number, s: nu
   return out;
 }
 
+/** Latitude at a fractional web-mercator tile row (y = 0 is the north edge of row 0). */
+export function tileYToLat(z: number, y: number): number {
+  const n = Math.PI * (1 - (2 * y) / 2 ** z);
+  return (Math.atan(Math.sinh(n)) * 180) / Math.PI;
+}
+
 /** Latitude of a web-mercator tile row's centre. */
 export function tileCenterLat(z: number, y: number): number {
-  const n = Math.PI * (1 - (2 * (y + 0.5)) / 2 ** z);
-  return (Math.atan(Math.sinh(n)) * 180) / Math.PI;
+  return tileYToLat(z, y + 0.5);
 }

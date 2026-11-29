@@ -6,10 +6,11 @@
 import { useEffect, useState } from 'react';
 import type L from 'leaflet';
 import { terrariumSource } from '../../core/terrain/elevationSource';
+import { RELIEF_INK } from '../../core/terrain/relief';
 import { TerrainLayer, terrainFailed } from './TerrainLayer';
 import { getTerrainEnabled, setTerrainEnabled } from './terrainPref';
 
-export const INK_LIGHT_BASEMAP = '#3b2f22';
+export const INK_LIGHT_BASEMAP = RELIEF_INK;
 export const INK_DARK_BASEMAP = '#f3ead8';
 
 export function inkFor(basemapId: string): string {

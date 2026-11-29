@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import PlayerBasemapSwitcher from './PlayerBasemapSwitcher';
 import PlayerFitAll from './PlayerFitAll';
-import ScriptureRefs from './ScriptureRefs';
+import SpotCardContent from './SpotCardContent';
+import { SPOT_PIN_SIZE, spotPinCss } from './spotPin';
 import LocateButton from '../map/LocateButton';
 import TimeSlider from '../map/TimeSlider';
 import MapToast from '../map/MapToast';
@@ -15,8 +16,8 @@ import { getOverlayZoomCap, getRelevantOverlayIds } from '../map/overlays';
 import { overlayForJump, overlayForYear, scaleForProject } from '../map/eraScales';
 import { effectiveEraMode, eraOpacity, eraVisible } from '../map/eraFade';
 import { siteVisibleSpots } from './siteStops';
-import { PhotoAttribution } from '../core/components/PhotoAttribution';
 import type { Spot } from '../core/models/types';
+import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
 import 'leaflet/dist/leaflet.css';
 import '../map/MapView.css';
 
@@ -27,11 +28,7 @@ function FitBounds({ overlayId }: { overlayId: string | null }) {
 
   useEffect(() => {
     if (!project) return;
-    const hiddenSpotIds = new Set<string>();
-    project.routes.forEach((r) => {
-      if (r.hidden && r.spotIds) r.spotIds.forEach((id) => hiddenSpotIds.add(id));
-    });
-
+    const hiddenSpotIds = hiddenSpotIdsOf(project.routes);
     const visibleSpots = project.spots.filter((s) => !hiddenSpotIds.has(s.id));
     const visibleRoutes = project.routes.filter((r) => !r.hidden);
 
@@ -67,11 +64,7 @@ function FlyToActive({ overlayId }: { overlayId: string | null }) {
     if (activeIndex === null || activeIndex < 0 || !project) return;
     const spot = project.spots[activeIndex];
     if (!spot) return;
-    const hiddenSpotIds = new Set<string>();
-    project.routes.forEach((r) => {
-      if (r.hidden && r.spotIds) r.spotIds.forEach((id) => hiddenSpotIds.add(id));
-    });
-    if (hiddenSpotIds.has(spot.id)) return; // Do not fly to hidden spot
+    if (hiddenSpotIdsOf(project.routes).has(spot.id)) return; // Do not fly to hidden spot
 
     const cap = getOverlayZoomCap(overlayId);
     let zoom = Math.max(map.getZoom(), 13);
@@ -159,37 +152,8 @@ function SpotPopup({ spot }: { spot: Spot }) {
       autoPanPaddingBottomRight={[10, 90]}
       eventHandlers={{ add: fit }}
     >
-      <SpotPopupContent key={spot.photo ?? ''} spot={spot} onImgLoad={fit} />
+      <SpotCardContent key={spot.photo ?? ''} spot={spot} onImgLoad={fit} />
     </Popup>
-  );
-}
-
-/** Popup body — isolated so the broken-image fallback has local state.
- *  Keyed by photo at the call site, so a new photo starts with a fresh flag. */
-function SpotPopupContent({ spot, onImgLoad }: { spot: Spot; onImgLoad: () => void }) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  return (
-    <div className="player-popup__body">
-      <strong className="player-popup__title">{spot.title}</strong>
-      {spot.photo && !imgFailed && (
-        <div className="player-popup__img-wrap">
-          <img
-            src={spot.photo}
-            alt={spot.title}
-            className="player-popup__img"
-            onLoad={onImgLoad}
-            onError={() => setImgFailed(true)}
-          />
-          <PhotoAttribution meta={spot.photoMeta} />
-        </div>
-      )}
-      {spot.photo && imgFailed && (
-        <div className="player-popup__img-fallback">照片載入失敗</div>
-      )}
-      {spot.desc && <p className="player-popup__desc">{spot.desc}</p>}
-      <ScriptureRefs refs={spot.scripture_refs} />
-    </div>
   );
 }
 
@@ -201,17 +165,9 @@ function spotIcon(num: number, active: boolean) {
   if (cached) return cached;
   const icon = L.divIcon({
     className: '',
-    html: `<div style="
-      width:28px;height:28px;border-radius:50%;
-      background:${active ? '#b45309' : '#fef9e7'};
-      color:${active ? '#fff' : '#7c3a0e'};
-      border:2px solid #7c3a0e;
-      display:flex;align-items:center;justify-content:center;
-      font-family:Georgia,serif;font-size:13px;font-weight:bold;
-      box-shadow:0 2px 6px rgba(0,0,0,0.2);
-    ">${num}</div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
+    html: `<div style="${spotPinCss(active)}">${num}</div>`,
+    iconSize: [SPOT_PIN_SIZE, SPOT_PIN_SIZE],
+    iconAnchor: [SPOT_PIN_SIZE / 2, SPOT_PIN_SIZE / 2],
   });
   _iconCache.set(key, icon);
   return icon;
@@ -234,13 +190,7 @@ export default function PlayerMap() {
   const currentYear = usePlayerStore((s) => s.currentYear);
   const setCurrentYear = usePlayerStore((s) => s.setCurrentYear);
 
-  const hiddenSpotIds = useMemo(() => {
-    const ids = new Set<string>();
-    project.routes.forEach((r) => {
-      if (r.hidden && r.spotIds) r.spotIds.forEach((id) => ids.add(id));
-    });
-    return ids;
-  }, [project]);
+  const hiddenSpotIds = useMemo(() => hiddenSpotIdsOf(project.routes), [project]);
 
   // 019 cumulative mode: content-first time axis (decade ticks, exact-year jumps).
   const eraMode = effectiveEraMode(project);
