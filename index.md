@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.9.0
+Version: 1.10.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -140,6 +140,10 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.10.0 3D Diorama View (2026-11)
+
+The Story Player has a new 3D button: the story's area becomes a hand-drawn terrain block you can turn, tilt and zoom, with the route draped on the ground, numbered spot pins standing on it, rivers and woods coloured from OpenStreetMap, and trees grown across woodland. 故事播放器新增「立體」按鈕：故事範圍變成可旋轉、傾斜、縮放的手繪地形方塊，路線貼地、景點立針，河流與林地依 OpenStreetMap 上色並自動長樹。It is available for stories whose route fits within 200 km on devices with WebGL2, loads on demand so the Player itself stays light, and falls back to the 2D map on any failure. Elevation comes from the same open Terrain Tiles as the 2D relief.
 
 ## v1.9.0 Hand-Drawn Terrain (2026-11)
 
