@@ -138,7 +138,8 @@ export function useOverlayLayer({
       opacity: 0,
       crossOrigin: true,
     }).addTo(map);
-    newLayer.setZIndex(2);
+    // 029 D4: basemap 0, terrain relief 2, overlay 3 (4 while fading in)
+    newLayer.setZIndex(4);
 
     // Track distinct failed tile URLs scoped to THIS layer instance.
     // Counter resets automatically when overlayId changes (effect re-runs → new Set).
@@ -159,7 +160,7 @@ export function useOverlayLayer({
       fadingOut,
       newLayer,
       opacity,
-      () => newLayer.setZIndex(1), // settle to standard z-index after animation
+      () => newLayer.setZIndex(3), // settle to standard z-index after animation
       durationMs,
     );
 

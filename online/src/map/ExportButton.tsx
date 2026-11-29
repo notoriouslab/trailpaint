@@ -5,6 +5,7 @@ import { roundRectPath, type CapturedMap } from '../core/utils/exportRenderer';
 import { projectToGeojson } from '../core/utils/geojsonExport';
 import { projectToKml } from '../core/utils/kmlExport';
 import { t } from '../i18n';
+import { orderByZIndex } from './exportOrder';
 
 export function sanitizeFilename(name: string): string {
   return name.replace(/[/\\:*?"<>|]/g, '_').slice(0, 100) || 'Untitled';
@@ -22,10 +23,20 @@ function drawTilesToCanvas(
   pixelRatio: number,
 ) {
   // Support both raster <img> tiles and vector <canvas> tiles (protomaps-leaflet)
-  const tiles = mapEl.querySelectorAll<HTMLElement>('.leaflet-tile-pane img, .leaflet-tile-pane canvas');
-  for (const tile of tiles) {
+  const found = mapEl.querySelectorAll<HTMLElement>('.leaflet-tile-pane img, .leaflet-tile-pane canvas');
+  // DOM order is not stacking order: sort by each layer container's z-index (029 D5)
+  const tiles = orderByZIndex(
+    Array.from(found, (tile) => {
+      const layer = tile.closest<HTMLElement>('.leaflet-layer');
+      return { item: { tile, layer }, zIndex: layer?.style.zIndex ?? '' };
+    }),
+  );
+  for (const { tile, layer } of tiles) {
     if (tile instanceof HTMLImageElement && (!tile.complete || !tile.naturalWidth)) continue;
     const r = tile.getBoundingClientRect();
+    // Layer opacity (era overlay slider) must carry over, or the overlay hides terrain
+    const opacity = layer?.style.opacity ? Number.parseFloat(layer.style.opacity) : 1;
+    ctx.globalAlpha = Number.isFinite(opacity) ? opacity : 1;
     try {
       ctx.drawImage(
         tile as CanvasImageSource,
@@ -38,6 +49,7 @@ function drawTilesToCanvas(
       // Tainted canvas (tile loaded without CORS) — skip this tile
     }
   }
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -129,6 +141,11 @@ export async function captureMap(pixelRatio = 2): Promise<CapturedMap> {
   const hasPendingCanvasTiles = () => {
     const canvases = mapEl.querySelectorAll<HTMLCanvasElement>('.leaflet-tile-pane canvas');
     for (const c of canvases) {
+      // Terrain tiles (029) are mostly transparent by design; trust Leaflet's loaded flag
+      if (c.dataset.tpKey) {
+        if (!c.classList.contains('leaflet-tile-loaded')) return true;
+        continue;
+      }
       // A blank canvas has all-zero pixels; check one pixel as a quick heuristic
       try {
         const px = c.getContext('2d')?.getImageData(0, 0, 1, 1).data;

@@ -11,6 +11,7 @@ import { createBasemapLayer, resolveBasemapId } from './basemapLayer';
 import OverlayOpacitySlider from './OverlayOpacitySlider';
 import { useOverlayLayer } from './eraOverlayLayer';
 import { dispatchOverlayLoadFailed } from './MapToast';
+import { useTerrainLayer } from './terrain/useTerrainLayer';
 
 export default function BasemapSwitcher() {
   const map = useMap();
@@ -22,6 +23,7 @@ export default function BasemapSwitcher() {
   const layerRef = useRef<L.Layer | null>(null);
   const appliedRef = useRef(resolvedId); // tracks what Leaflet actually shows
   const containerRef = useRef<HTMLDivElement>(null);
+  const terrain = useTerrainLayer(map, current);
 
   // Prevent map drag/scroll when interacting with this control
   useEffect(() => {
@@ -121,6 +123,13 @@ export default function BasemapSwitcher() {
               {t(bm.labelKey)}
             </button>
           ))}
+          <button
+            className={`basemap-switcher__option${terrain.enabled ? ' basemap-switcher__option--active' : ''}`}
+            onClick={terrain.toggle}
+            aria-pressed={terrain.enabled}
+          >
+            {terrain.enabled ? '☑' : '☐'} {t('basemap.terrain')}
+          </button>
 
           {/* Historical map overlay section */}
           <div className="basemap-switcher__separator">{t('overlay.title')}</div>

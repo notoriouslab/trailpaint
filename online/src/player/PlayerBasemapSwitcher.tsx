@@ -10,6 +10,7 @@ import { createBasemapLayer } from '../map/basemapLayer';
 import { useOverlayLayer } from '../map/eraOverlayLayer';
 import OverlayOpacitySlider from '../map/OverlayOpacitySlider';
 import { dispatchOverlayLoadFailed } from '../map/MapToast';
+import { useTerrainLayer } from '../map/terrain/useTerrainLayer';
 
 interface PlayerBasemapSwitcherProps {
   /** Currently selected overlay id, or null for none. Controlled by parent (shared with TimeSlider). */
@@ -38,6 +39,7 @@ export default function PlayerBasemapSwitcher({
   const [open, setOpen] = useState(false);
   const layerRef = useRef<L.Layer | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const terrain = useTerrainLayer(map, current);
 
   // Cross-fade overlay layer (shared with TimeSlider via useOverlayLayer hook)
   useOverlayLayer({
@@ -117,6 +119,13 @@ export default function PlayerBasemapSwitcher({
               {t(bm.labelKey)}
             </button>
           ))}
+          <button
+            className={`basemap-switcher__option${terrain.enabled ? ' basemap-switcher__option--active' : ''}`}
+            onClick={terrain.toggle}
+            aria-pressed={terrain.enabled}
+          >
+            {terrain.enabled ? '☑' : '☐'} {t('basemap.terrain')}
+          </button>
 
           {/* Historical map overlay section */}
           <div className="basemap-switcher__separator">{t('overlay.title')}</div>

@@ -217,6 +217,7 @@ export default {
   'basemap.topo': 'Topographic',
   'basemap.dark': 'Dark',
   'basemap.multilingual': 'Standard',
+  'basemap.terrain': 'Terrain',
 
   // Overlay
   'overlay.title': 'Historical Overlay',

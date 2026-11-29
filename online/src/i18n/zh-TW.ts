@@ -217,6 +217,7 @@ export default {
   'basemap.topo': '等高線',
   'basemap.dark': '暗色地圖',
   'basemap.multilingual': '標準地圖',
+  'basemap.terrain': '地形',
 
   // Overlay
   'overlay.title': '歷史圖層',
