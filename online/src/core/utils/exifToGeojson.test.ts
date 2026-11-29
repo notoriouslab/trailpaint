@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { exifToGeojson, MAX_PHOTO_BATCH, MAX_PHOTO_BYTES } from './exifToGeojson';
 
 // Mock parseExif so we can control EXIF data per file
@@ -8,7 +8,7 @@ vi.mock('./exifParser', () => ({
 
 import { parseExif } from './exifParser';
 
-const mockParseExif = parseExif as any;
+const mockParseExif = vi.mocked(parseExif);
 
 describe('exifToGeojson', () => {
   beforeEach(() => {

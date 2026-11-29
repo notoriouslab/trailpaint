@@ -6,7 +6,7 @@ import { join } from 'path';
 
 // Polyfill DOMParser for Node.js environment
 if (typeof globalThis.DOMParser === 'undefined') {
-  (globalThis as any).DOMParser = XmlDOMParser;
+  (globalThis as unknown as { DOMParser: unknown }).DOMParser = XmlDOMParser;
 }
 
 describe('kmlParser', () => {

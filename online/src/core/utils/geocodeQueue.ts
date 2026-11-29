@@ -32,7 +32,6 @@ function drainQueue(): void {
   reverseGeocode(job.latlng)
     .then((result) => {
       // result is '' on failure, null on error — treat both as "no result"
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       if (result && result.length > 0) {
         const cacheKey = getCacheKey(job.latlng);
         cache.set(cacheKey, result);

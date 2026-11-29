@@ -10,7 +10,7 @@ import type { BasemapDef } from './basemaps';
 import { createBasemapLayer, resolveBasemapId } from './basemapLayer';
 import OverlayOpacitySlider from './OverlayOpacitySlider';
 import { useOverlayLayer } from './eraOverlayLayer';
-import { dispatchOverlayLoadFailed } from './MapToast';
+import { dispatchOverlayLoadFailed } from './overlayLoadFailed';
 import { useTerrainLayer } from './terrain/useTerrainLayer';
 
 export default function BasemapSwitcher() {

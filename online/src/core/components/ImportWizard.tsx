@@ -732,6 +732,10 @@ function PhotoPreview({
   const [brokenThumbs, setBrokenThumbs] = useState<Set<number>>(new Set());
   useEffect(() => {
     const next = state.files.map((f) => URL.createObjectURL(f));
+    // Object URLs are an external resource with a matching revoke in the
+    // cleanup; creating them in render/useMemo would leak or, under StrictMode,
+    // be revoked and never recreated.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setUrls(next);
     return () => { next.forEach((u) => URL.revokeObjectURL(u)); };
   }, [state.files]);

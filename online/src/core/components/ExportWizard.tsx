@@ -227,7 +227,7 @@ export default function ExportWizard({
     } finally {
       setDownloading(false);
     }
-  }, [baseImage, format, borderStyle, filter, showWatermark, routes, projectName]);
+  }, [baseImage, format, borderStyle, filter, showWatermark, routes, projectName, isMapMode]);
 
   const handleCopyShareLink = useCallback(async () => {
     // Call the backend exactly once per click and share the Promise across

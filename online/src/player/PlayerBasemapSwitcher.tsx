@@ -9,7 +9,7 @@ import type { BasemapDef } from '../map/basemaps';
 import { createBasemapLayer } from '../map/basemapLayer';
 import { useOverlayLayer } from '../map/eraOverlayLayer';
 import OverlayOpacitySlider from '../map/OverlayOpacitySlider';
-import { dispatchOverlayLoadFailed } from '../map/MapToast';
+import { dispatchOverlayLoadFailed } from '../map/overlayLoadFailed';
 import { useTerrainLayer } from '../map/terrain/useTerrainLayer';
 
 interface PlayerBasemapSwitcherProps {

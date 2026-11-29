@@ -1,8 +1,9 @@
 import { DOMParser as XmlDOMParser } from '@xmldom/xmldom';
 
 // Provide DOMParser for Node.js environment (test uses XML parsing)
-if (typeof (globalThis as any).DOMParser === 'undefined') {
-  (globalThis as any).DOMParser = XmlDOMParser;
+const g = globalThis as unknown as { DOMParser?: unknown };
+if (typeof g.DOMParser === 'undefined') {
+  g.DOMParser = XmlDOMParser;
 }
 
 // Provide browser globals that top-level module code reads at import time

@@ -2,8 +2,6 @@ import { useEffect } from 'react';
 import { useProjectStore } from '../store/useProjectStore';
 
 export function useUndoRedoKeys() {
-  const store = useProjectStore;
-
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -11,10 +9,10 @@ export function useUndoRedoKeys() {
 
       if (e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
-        store.temporal.getState().undo();
+        useProjectStore.temporal.getState().undo();
       } else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
         e.preventDefault();
-        store.temporal.getState().redo();
+        useProjectStore.temporal.getState().redo();
       }
     };
 

@@ -330,9 +330,9 @@ describe('projectToGeojson', () => {
         },
       ],
     };
-    const geojson = projectToGeojson(project as any);
+    const geojson = projectToGeojson(project as unknown as Project);
     const parsed = JSON.parse(geojson);
-    const routeFeature = parsed.features.find((f: any) => f.properties.id === 'r1');
+    const routeFeature = parsed.features.find((f: { properties: { id: string } }) => f.properties.id === 'r1');
     expect(routeFeature.geometry.type).toBe('Point');
     expect(routeFeature.geometry.coordinates).toEqual([121, 25]);
   });

@@ -148,7 +148,7 @@ describe('geocodeQueue', () => {
   });
 
   it('originalTitle passed to callback matches enqueue input', async () => {
-    const mockReverseGeocode = vi.spyOn(reverseGeocodeModule, 'reverseGeocode').mockResolvedValue('Paris');
+    vi.spyOn(reverseGeocodeModule, 'reverseGeocode').mockResolvedValue('Paris');
     const onResult = vi.fn();
 
     const originalTitle = 'My Custom Spot Title';

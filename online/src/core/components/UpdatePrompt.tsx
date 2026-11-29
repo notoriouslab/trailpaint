@@ -18,10 +18,15 @@ export default function UpdatePrompt() {
   });
 
   const [collapsed, setCollapsed] = useState(false);
+  // a new update reopens the full toast (render-time reset, not an effect)
+  const [seenNeedRefresh, setSeenNeedRefresh] = useState(needRefresh);
+  if (seenNeedRefresh !== needRefresh) {
+    setSeenNeedRefresh(needRefresh);
+    if (needRefresh) setCollapsed(false);
+  }
 
   useEffect(() => {
     if (!needRefresh) return;
-    setCollapsed(false);
     const timer = setTimeout(() => setCollapsed(true), COLLAPSE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [needRefresh]);
