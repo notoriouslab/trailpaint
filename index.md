@@ -143,7 +143,7 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 
 ## v1.11.0 Richer 3D View (2026-11)
 
-The 3D view now draws roads, footpaths and rivers from OpenStreetMap as fine lines on the terrain, inks the shorelines and adds hand-drawn ripples on open water. 立體視角畫上道路、步道與河流細線，水岸描墨線、水面加手繪波紋。When a spot is selected or playback moves on, the camera glides to it and zooms in; opening the 3D view starts with a short turn. 選取或播放到景點時鏡頭平滑移過去並放大，剛進入立體視角時會先轉一小段。Any drag or tap hands the camera back, and the motion is skipped when the system asks for reduced motion.
+The 3D view now draws roads, footpaths and rivers from OpenStreetMap as fine lines on the terrain, inks the shorelines and adds hand-drawn ripples on open water. 立體視角畫上道路、步道與河流細線，水岸描墨線、水面加手繪波紋。When a spot is selected or playback moves on, the camera glides to it and zooms in; opening the 3D view starts with a short turn. 選取或播放到景點時鏡頭平滑移過去並放大，剛進入立體視角時會先轉一小段。Any drag or tap hands the camera back, and the motion is skipped when the system asks for reduced motion. Towns now rise as small cream blocks from OpenStreetMap building footprints and heights (two storeys where no height is known), and a new button switches the light between daylight, misty morning and dusk. 城鎮依 OpenStreetMap 建築輪廓長出米白小方塊（無高度資料當 2 層樓），並可切換白天、清晨薄霧、黃昏三種光線；路線被建築或山擋住的段落會以淡虛線透出。
 
 ## v1.10.0 3D Diorama View (2026-11)
 

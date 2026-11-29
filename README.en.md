@@ -100,7 +100,7 @@ Three curated sections:
 
 ## Story Player: maps that tell stories
 
-**[Story Player](https://trailpaint.org/app/player/)** turns a static map into a guided tour: fly-to animations, photo cards, background music, and fullscreen mode — built for exhibitions, classrooms, and web embeds. Tap 3D to set the route on a rotatable hand-drawn terrain block with trees grown from woodland data, roads, rivers and inked shorelines; during playback the camera glides to each spot.
+**[Story Player](https://trailpaint.org/app/player/)** turns a static map into a guided tour: fly-to animations, photo cards, background music, and fullscreen mode — built for exhibitions, classrooms, and web embeds. Tap 3D to set the route on a rotatable hand-drawn terrain block with trees grown from woodland data, roads, rivers, inked shorelines and little building blocks, lit as daylight, misty morning or dusk; during playback the camera glides to each spot.
 
 - **⏱ Era slider** — drag to cross-fade historical basemaps (16 overlays: seven Chinese dynasties from Han to Qing and eight Taiwan maps from 1897 to 1993 by Academia Sinica, plus Roman Empire AD 200) while spots fade by era
 - **📚 Compilations** — bundle story chapters into one player, ordered by narrative or by global chronology
