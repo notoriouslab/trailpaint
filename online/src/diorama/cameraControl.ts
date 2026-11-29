@@ -29,7 +29,7 @@ export function rotate(s: CameraState, dxPx: number, dyPx: number): CameraState 
  * visible half-width is side / 2z, so the target may move side/2·(1 − 1/z).
  * At zoom 1 that is 0: the block is centred.
  */
-function clampPanForZoom(pan: [number, number], side: number, zoom: number): [number, number] {
+export function clampPanForZoom(pan: [number, number], side: number, zoom: number): [number, number] {
   const lim = (side / 2) * (1 - 1 / zoom);
   return [Math.min(lim, Math.max(-lim, pan[0])), Math.min(lim, Math.max(-lim, pan[1]))];
 }

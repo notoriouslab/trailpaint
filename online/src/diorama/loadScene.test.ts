@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import type { Project } from '../core/models/types';
 import { TILE_SIZE } from '../core/terrain/elevationSource';
 import { loadScene } from './loadScene';
+import { encodeTile } from './testMvt';
 
 const ROOT = resolve(__dirname, '../../..');
 const passion: Project = JSON.parse(readFileSync(resolve(ROOT, 'stories/passion-week/passion.trailpaint.json'), 'utf8'));
@@ -42,6 +43,7 @@ describe('loadScene', () => {
     expect(scene!.exag).toBe(2);
     expect(scene!.baseZ).toBeCloseTo(750 * 2 - 0.08 * scene!.extent.sideMeters);
     expect(scene!.mask).toBeNull();
+    expect(scene!.lines).toBeNull();
     expect(scene!.treeOffsets.length).toBe(0);
     expect(scene!.contour.minor).toBe(20);
     const total = progress[0][1];
@@ -61,6 +63,21 @@ describe('loadScene', () => {
       fetchBuffer: async () => new ArrayBuffer(0),
     });
     expect(scene).toBeNull();
+  });
+
+  it('rasterises road lines when land tiles have them', async () => {
+    // passion needs a single z13 tile; one road straight across it
+    const tile = encodeTile({ roads: [{ kind: 'major_road', line: [[0, 0], [4096, 4096]] }] });
+    const scene = await loadScene(passion, {
+      viewportWidth: 1280,
+      protomapsKey: 'key',
+      fetchDemPixels: async () => flatTile(10),
+      fetchBuffer: async () => tile,
+    });
+    expect(scene!.mask).toBeNull();
+    expect(scene!.lineSize).toBe(2048);
+    expect(scene!.lines!.length).toBe(2048 * 2048 * 2);
+    expect(scene!.lines!.some((v) => v > 0)).toBe(true);
   });
 
   it('uses the phone grid on narrow viewports', async () => {

@@ -3,7 +3,7 @@
  *
  * Reads nothing from any store: the Player passes the project and playback
  * state in, so the same view can later serve export or the Editor (D6).
- * Draws only when the camera, data or selection changes (no animation loop).
+ * Draws on change, and frame by frame only while a camera tween runs (030 D5).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EraMode, Project, Spot } from '../core/models/types';
@@ -19,6 +19,16 @@ import { toBlockUV } from './extent';
 import { densifyRoute, scenePoint } from './dem';
 import { orthoViewMatrix, project as projectPoint, type BlockFrame } from './camera';
 import { DEFAULT_CAMERA, panBy, rotate, zoomBy, type CameraState } from './cameraControl';
+import {
+  easeInOutCubic,
+  easeOutCubic,
+  followTarget,
+  FOLLOW_MS,
+  introStart,
+  INTRO_MS,
+  INTRO_YAW_DELTA,
+  tweenCamera,
+} from './cameraTween';
 import { buildTerrainMesh, meshAux } from './mesh';
 import { loadScene, MASK_SIZE, type Scene } from './loadScene';
 import { TerrainProgram } from './gl/terrainProgram';
@@ -42,13 +52,41 @@ type LoadState =
 const MAX_DPR = 2;
 const MIN_PIN_OPACITY = 0.6;
 
+interface Tween {
+  from: CameraState;
+  to: CameraState;
+  start: number;
+  ms: number;
+  ease(t: number): number;
+  yawDelta?: number;
+}
+
+/** What the camera frames: the block from its base to the top of the tallest tree. */
+const blockFrame = (scene: Scene): BlockFrame => ({
+  sideMeters: scene.extent.sideMeters,
+  zMin: scene.baseZ,
+  zMax: scene.zTop + scene.treeHeight,
+});
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
 export default function DioramaView(props: DioramaProps) {
   // a new attempt remounts everything: fresh DEM cache and a fresh canvas/context
   const [attempt, setAttempt] = useState(0);
-  return <DioramaInner key={attempt} {...props} onRetry={() => setAttempt((a) => a + 1)} />;
+  // the intro turn plays once per opening of the 3D view, not again on retry (030 D5)
+  const introDoneRef = useRef(false);
+  return <DioramaInner key={attempt} {...props} introDoneRef={introDoneRef} onRetry={() => setAttempt((a) => a + 1)} />;
 }
 
-function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, onRetry }: DioramaProps & { onRetry(): void }) {
+function DioramaInner({
+  project,
+  currentYear,
+  eraMode,
+  activeIndex,
+  onSelect,
+  onRetry,
+  introDoneRef,
+}: DioramaProps & { onRetry(): void; introDoneRef: { current: boolean } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pinRefs = useRef(new Map<number, HTMLDivElement>());
   const camRef = useRef<CameraState>(DEFAULT_CAMERA);
@@ -65,6 +103,10 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
     setClosedCard(null);
   }
   const pxPerMeter = useRef(1); // screen scale at the look-at point, set on each draw
+  const tweenRef = useRef<Tween | null>(null);
+  // a selection waits here until its pin exists (cumulative mode pulls the year first, 030 D4)
+  const pendingFollow = useRef<number | null>(activeIndex);
+  const prevActive = useRef(activeIndex);
 
   const requestDraw = useCallback(() => {
     if (frameReq.current) return;
@@ -73,6 +115,20 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
       drawRef.current();
     });
   }, []);
+
+  /** Tween the camera to `to`; jumps straight there under reduced motion. Writes refs only (R5). */
+  const startTween = useCallback(
+    (to: CameraState, ms: number, ease: (t: number) => number, yawDelta?: number) => {
+      if (reducedMotion()) {
+        camRef.current = to;
+        tweenRef.current = null;
+      } else {
+        tweenRef.current = { from: camRef.current, to, start: performance.now(), ms, ease, yawDelta };
+      }
+      requestDraw();
+    },
+    [requestDraw],
+  );
 
   /* ── data ── */
   useEffect(() => {
@@ -135,7 +191,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
     if (!gl) throw new Error('diorama: WebGL2 context unavailable');
     const side = scene.extent.sideMeters;
     const mesh = buildTerrainMesh(scene.heights, scene.grid, side, scene.exag, scene.baseZ);
-    const terrain = new TerrainProgram(gl, mesh, meshAux(scene.grid), scene.mask, MASK_SIZE);
+    const terrain = new TerrainProgram(gl, mesh, meshAux(scene.grid), scene.mask, MASK_SIZE, scene.lines, scene.lineSize);
     const trees = new TreeProgram(gl, scene.treeOffsets, scene.treeHeight);
     const paths: RoutePath[] = project.routes
       .filter((r) => !r.hidden && r.pts.length > 1)
@@ -146,7 +202,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
         })),
       }));
     const routes = new RouteProgram(gl, paths);
-    const frame: BlockFrame = { sideMeters: side, zMin: scene.baseZ, zMax: scene.zTop + scene.treeHeight };
+    const frame = blockFrame(scene);
 
     /** Match the backing store to the CSS size; returns the device pixel ratio used. */
     const resize = () => {
@@ -162,6 +218,14 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
 
     drawRef.current = () => {
       if (gl.isContextLost()) return;
+      const tween = tweenRef.current;
+      let tweening = false;
+      if (tween) {
+        const t = (performance.now() - tween.start) / tween.ms;
+        camRef.current = tweenCamera(tween.from, tween.to, tween.ease(Math.min(1, t)), tween.yawDelta);
+        if (t < 1) tweening = true;
+        else tweenRef.current = null;
+      }
       const dpr = resize();
       const cssW = canvas.clientWidth || 1;
       const cssH = canvas.clientHeight || 1;
@@ -186,6 +250,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
         const [x, y] = projectPoint(pin.p, m, cssW, cssH);
         el.style.transform = `translate(${x - SPOT_PIN_SIZE / 2}px, ${y - SPOT_PIN_SIZE / 2}px)`;
       }
+      if (tweening) requestDraw();
     };
 
     const onLost = (e: Event) => {
@@ -221,6 +286,30 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
     requestDraw();
   }, [pins, activeIndex, requestDraw]);
 
+  // camera: the intro turn once, then follow each new selection (030 D4/D5)
+  const site = project.layout === 'site';
+  useEffect(() => {
+    if (!scene) return;
+    if (activeIndex !== prevActive.current) {
+      prevActive.current = activeIndex;
+      pendingFollow.current = activeIndex;
+    }
+    const side = scene.extent.sideMeters;
+    const frame = blockFrame(scene);
+    const midZ = (frame.zMin + frame.zMax) / 2;
+    if (site) pendingFollow.current = null; // like 2D: the site layout never flies
+    const pin = pendingFollow.current === null ? undefined : pins.find((p) => p.index === pendingFollow.current);
+    if (pin) pendingFollow.current = null;
+    if (!introDoneRef.current) {
+      introDoneRef.current = true;
+      const to = pin ? followTarget(DEFAULT_CAMERA, pin.p, side, midZ) : DEFAULT_CAMERA;
+      camRef.current = introStart();
+      startTween(to, INTRO_MS, easeOutCubic, INTRO_YAW_DELTA);
+    } else if (pin) {
+      startTween(followTarget(camRef.current, pin.p, side, midZ), FOLLOW_MS, easeInOutCubic);
+    }
+  }, [scene, pins, activeIndex, site, introDoneRef, startTween]);
+
   useEffect(
     () => () => {
       cancelAnimationFrame(frameReq.current);
@@ -236,6 +325,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
   const blockSide = scene?.extent.sideMeters ?? 1;
 
   const onPointerDown = (e: React.PointerEvent) => {
+    tweenRef.current = null; // any touch takes the camera back
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
@@ -277,6 +367,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      tweenRef.current = null;
       camRef.current = zoomBy(camRef.current, Math.exp(-e.deltaY * 0.0015), blockSide);
       requestDraw();
     };
@@ -285,7 +376,6 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
   }, [blockSide, requestDraw]);
 
   /* ── render ── */
-  const site = project.layout === 'site';
   const activePin = activeIndex !== null ? pins.find((p) => p.index === activeIndex) : undefined;
   const showCard = !site && activePin && closedCard !== activeIndex;
 
@@ -301,6 +391,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onDoubleClick={() => {
+          tweenRef.current = null;
           camRef.current = DEFAULT_CAMERA;
           requestDraw();
         }}
@@ -350,7 +441,7 @@ function DioramaInner({ project, currentYear, eraMode, activeIndex, onSelect, on
       {scene && (
         <div className="diorama__attrib">
           Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Terrain Tiles</a> (SRTM, USGS 3DEP, GMTED)
-          {scene.mask && ' · © OpenStreetMap contributors, Protomaps'}
+          {(scene.mask || scene.lines) && ' · © OpenStreetMap contributors, Protomaps'}
         </div>
       )}
     </div>

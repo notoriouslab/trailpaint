@@ -2,6 +2,8 @@
  * 029 D8/D9 — the terrain block: banded Lambert on paper / wood / water
  * colours from the land mask, contour lines from true heights, strata lines
  * on the side walls and an ink line round the top edge.
+ * 030 D2/D3 — rivers and roads from the line texture, an ink shoreline and
+ * hand-drawn ripples on open water.
  */
 import { BAND_EDGES, RELIEF_INK, SHADE_FLAT } from '../../core/terrain/relief';
 import { BAND_BRIGHTNESS, sunVector } from '../lighting';
@@ -12,6 +14,8 @@ const PAPER = '#f4ecd8';
 const WOOD = '#c9d6a3';
 const WATER = '#a9c8d4';
 const WALL = '#b89a74';
+const ROAD = '#8a7d6b';
+const RIVER = '#7fa6b8';
 
 const VS = `#version 300 es
 in vec3 aPos;
@@ -30,12 +34,13 @@ void main() {
 }`;
 
 // highp: contour fract() of heights in metres breaks at mediump on phones
-const FS = `#version 300 es
+export const TERRAIN_FS = `#version 300 es
 precision highp float;
 in vec3 vNormal;
 in vec3 vAux;
 in float vH;
 uniform sampler2D uMask;
+uniform sampler2D uLines;
 uniform float uContourMinor;
 uniform float uContourMajor;
 out vec4 outColor;
@@ -47,6 +52,8 @@ const vec3 WOOD = ${glVec3(WOOD)};
 const vec3 WATER = ${glVec3(WATER)};
 const vec3 WALL = ${glVec3(WALL)};
 const vec3 INK = ${glVec3(RELIEF_INK)};
+const vec3 ROAD = ${glVec3(ROAD)};
+const vec3 RIVER = ${glVec3(RIVER)};
 
 // 1 on a 1 px wide line where x crosses an integer, 0 elsewhere. The
 // derivative w = fwidth(x) is taken by the caller outside any branch:
@@ -64,6 +71,22 @@ float band(float shade) {
   return ${glf(BAND_BRIGHTNESS[3])};
 }
 
+float hash(vec2 c, vec2 k, float s) {
+  return fract(sin(dot(c, k)) * s);
+}
+
+// short wavy stroke in some 80 × 80 cells of open water (030 D3)
+float ripple(vec2 uv, float w) {
+  vec2 cell = floor(uv * 80.0);
+  vec2 f = fract(uv * 80.0);
+  if (hash(cell, vec2(12.9898, 78.233), 43758.5453) >= 0.35) return 0.0;
+  float cx = 0.25 + 0.5 * hash(cell, vec2(39.3468, 11.1357), 24634.6345);
+  float cy = 0.25 + 0.5 * hash(cell, vec2(73.156, 52.235), 13758.5453);
+  if (abs(f.x - cx) >= 0.25 || w <= 0.0) return 0.0;
+  float y = cy + 0.08 * sin((f.x - cx) * 6.2832);
+  return 1.0 - clamp(abs(f.y - y) / w, 0.0, 1.0);
+}
+
 void main() {
   vec3 n = normalize(vNormal);
   float kind = vAux.x;
@@ -79,9 +102,13 @@ void main() {
   float strata = t * 10.0;
   float wStrata = fwidth(strata);
   float ft = fwidth(t);
+  // mipmapped and filtered lookups, like derivatives, stay outside branches
+  vec4 m = texture(uMask, uv);
+  vec2 lines = texture(uLines, uv).rg;
+  float fw = fwidth(m.r);
+  float wRipple = fwidth(uv.y * 80.0);
   vec3 col;
   if (kind < 0.5) {
-    vec4 m = texture(uMask, uv);
     vec3 base = m.r > 0.5 ? WATER : (m.g > 0.5 ? WOOD : PAPER);
     col = base * band(clamp(dot(n, SUN), 0.0, 1.0));
     float ink = 0.0;
@@ -91,6 +118,13 @@ void main() {
       float majorA = wMajor < 1.0 / 3.0 ? lineAt(fMajor, wMajor) * 0.30 : 0.0;
       ink = max(minorA, majorA);
     }
+    col = mix(col, INK, ink);
+    if (m.r > 0.9) col = mix(col, RIVER, ripple(uv, wRipple) * 0.5);
+    col = mix(col, RIVER, lines.g * 0.8);
+    col = mix(col, ROAD, lines.r * 0.55);
+    // shoreline: where the filtered water mask crosses one half
+    float shore = fw > 0.0 ? 1.0 - clamp(abs(m.r - 0.5) / fw, 0.0, 1.0) : 0.0;
+    ink = shore * 0.6;
     if (fe > 0.0) ink = max(ink, (1.0 - clamp(edge / fe, 0.0, 1.0)) * 0.85);
     col = mix(col, INK, ink);
   } else if (kind < 1.5) {
@@ -103,7 +137,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const TERRAIN_UNIFORMS = ['uMatrix', 'uExag', 'uMask', 'uContourMinor', 'uContourMajor'] as const;
+const TERRAIN_UNIFORMS = ['uMatrix', 'uExag', 'uMask', 'uLines', 'uContourMinor', 'uContourMajor'] as const;
 type TerrainUniform = (typeof TERRAIN_UNIFORMS)[number];
 
 export interface TerrainUniforms {
@@ -119,12 +153,21 @@ export class TerrainProgram {
   private readonly vao: WebGLVertexArrayObject;
   private readonly buffers: WebGLBuffer[] = [];
   private readonly texture: WebGLTexture;
+  private readonly lineTexture: WebGLTexture;
   private readonly count: number;
   private readonly loc: Record<TerrainUniform, WebGLUniformLocation | null>;
 
-  constructor(gl: WebGL2RenderingContext, mesh: TerrainMesh, aux: Float32Array, mask: Uint8ClampedArray | null, maskSize: number) {
+  constructor(
+    gl: WebGL2RenderingContext,
+    mesh: TerrainMesh,
+    aux: Float32Array,
+    mask: Uint8ClampedArray | null,
+    maskSize: number,
+    lines: Uint8Array | null,
+    lineSize: number,
+  ) {
     this.gl = gl;
-    this.program = compileProgram(gl, VS, FS);
+    this.program = compileProgram(gl, VS, TERRAIN_FS);
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
     this.buffers.push(
@@ -146,8 +189,24 @@ export class TerrainProgram {
     const size = mask ? maskSize : 1;
     const data = mask ? new Uint8Array(mask.buffer, mask.byteOffset, mask.byteLength) : new Uint8Array([0, 0, 0, 255]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    // linear: the shoreline is drawn where the filtered water value crosses 0.5;
+    // colours still pick wood / water with a > 0.5 threshold
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    // roads (R) and rivers (G), same orientation as the mask; mipmapped so
+    // thin lines do not shimmer when the whole block is on screen
+    this.lineTexture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.lineTexture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const ls = lines ? lineSize : 1;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, ls, ls, 0, gl.RG, gl.UNSIGNED_BYTE, lines ?? new Uint8Array([0, 0]));
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
@@ -164,6 +223,9 @@ export class TerrainProgram {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.uniform1i(this.loc.uMask, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.lineTexture);
+    gl.uniform1i(this.loc.uLines, 1);
     gl.bindVertexArray(this.vao);
     gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
@@ -173,6 +235,7 @@ export class TerrainProgram {
     const gl = this.gl;
     for (const b of this.buffers) gl.deleteBuffer(b);
     gl.deleteTexture(this.texture);
+    gl.deleteTexture(this.lineTexture);
     gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.program);
   }

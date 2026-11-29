@@ -11,6 +11,7 @@ import { smooth3 } from '../core/terrain/relief';
 import { baseZ, dioramaContourInterval, dioramaExtent, exaggeration, gridSize, isNarrowViewport, pickDemZoom, type DioramaExtent } from './extent';
 import { buildMosaic, sampleHeights, scenePoint } from './dem';
 import { fetchLandFeatures, rasterizeMask, type FetchBuffer } from './landMask';
+import { rasterizeLines } from './lineMask';
 import { coveringTiles } from './tiles';
 import { placeTrees } from './trees';
 
@@ -19,6 +20,9 @@ export const MASK_SIZE = 512;
 const TREES_DESKTOP = 5000;
 const TREES_PHONE = 2400;
 const SMOOTH_PASSES = 2;
+// 030 D1: road and river texture, halved on phones
+const LINE_SIZE_DESKTOP = 2048;
+const LINE_SIZE_PHONE = 1024;
 
 export interface Scene {
   extent: DioramaExtent;
@@ -30,6 +34,9 @@ export interface Scene {
   zTop: number;
   contour: { minor: number; major: number };
   mask: Uint8ClampedArray | null;
+  /** lineSize² × 2 (R road, G river), or null without land data. */
+  lines: Uint8Array | null;
+  lineSize: number;
   /** x, y, z per tree, scene metres. */
   treeOffsets: Float32Array;
   treeHeight: number;
@@ -91,9 +98,12 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     if (h > hi) hi = h;
   }
 
-  const mask = land && land.length > 0 ? rasterizeMask(land, MASK_SIZE) : null;
+  const mask = land && land.polygons.length > 0 ? rasterizeMask(land.polygons, MASK_SIZE) : null;
+  const narrow = isNarrowViewport(opts.viewportWidth);
+  const lineSize = narrow ? LINE_SIZE_PHONE : LINE_SIZE_DESKTOP;
+  const lines = land && land.lines.length > 0 ? rasterizeLines(land.lines, lineSize, side) : null;
   const uvTrees = mask
-    ? placeTrees(mask, MASK_SIZE, side, isNarrowViewport(opts.viewportWidth) ? TREES_PHONE : TREES_DESKTOP, seedOf(project.name))
+    ? placeTrees(mask, MASK_SIZE, side, narrow ? TREES_PHONE : TREES_DESKTOP, seedOf(project.name))
     : [];
   const treeOffsets = new Float32Array(uvTrees.length * 3);
   uvTrees.forEach(([u, v], k) => treeOffsets.set(scenePoint(heights, grid, side, exag, u, v), k * 3));
@@ -107,6 +117,8 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     zTop: hi * exag,
     contour: dioramaContourInterval(side),
     mask,
+    lines,
+    lineSize,
     treeOffsets,
     // 1.5 % of the side (T10 follow-up, was 1 %): visible at any block size up to 10 km
     treeHeight: Math.max(27, side * 0.015),

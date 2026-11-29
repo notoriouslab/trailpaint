@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import Pbf from 'pbf';
+import { encodeTile } from './testMvt';
 import type { DioramaExtent } from './extent';
 import { coveringTiles } from './tiles';
 import {
   classifyFeature,
+  classifyLine,
   fetchLandFeatures,
   landTileZoom,
   rasterizeMask,
@@ -23,6 +24,21 @@ describe('classifyFeature (D9)', () => {
     }
     expect(classifyFeature('landuse', { kind: 'residential' })).toBeNull();
     expect(classifyFeature('roads', { kind: 'park' })).toBeNull();
+  });
+});
+
+describe('classifyLine (030 D1)', () => {
+  it('keeps the four road kinds and drops other and tunnels', () => {
+    expect(classifyLine('roads', { kind: 'path' })).toBe('path');
+    expect(classifyLine('roads', { kind: 'other' })).toBeNull();
+    expect(classifyLine('roads', { kind: 'major_road', is_tunnel: true })).toBeNull();
+    expect(classifyLine('roads', { kind: 'major_road', is_bridge: true })).toBe('major_road');
+  });
+
+  it('maps rivers to river and other waterways to stream', () => {
+    expect(classifyLine('water', { kind: 'river' })).toBe('river');
+    expect(classifyLine('water', { kind: 'canal' })).toBe('stream');
+    expect(classifyLine('landuse', { kind: 'park' })).toBeNull();
   });
 });
 
@@ -89,39 +105,6 @@ describe('rasterizeMask', () => {
   });
 });
 
-/* ── minimal MVT encoder for fetchLandFeatures ── */
-
-const zigzag = (n: number) => (n << 1) ^ (n >> 31);
-
-/** One square polygon per call, tile coordinates 0..extent. */
-function encodeTile(layers: Record<string, Array<{ kind: string; box: [number, number, number, number] }>>): ArrayBuffer {
-  const pbf = new Pbf();
-  for (const [name, feats] of Object.entries(layers)) {
-    pbf.writeMessage(3, (_: unknown, p: Pbf) => {
-      p.writeVarintField(15, 2);
-      p.writeStringField(1, name);
-      const kinds = [...new Set(feats.map((f) => f.kind))];
-      for (const f of feats) {
-        p.writeMessage(2, (_f: unknown, q: Pbf) => {
-          q.writePackedVarint(2, [0, kinds.indexOf(f.kind)]);
-          q.writeVarintField(3, 3); // polygon
-          const [x0, y0, x1, y1] = f.box;
-          q.writePackedVarint(4, [
-            9, zigzag(x0), zigzag(y0),
-            (3 << 3) | 2, zigzag(x1 - x0), 0, 0, zigzag(y1 - y0), zigzag(x0 - x1), 0,
-            15,
-          ]);
-        }, null);
-      }
-      p.writeStringField(3, 'kind');
-      for (const k of kinds) p.writeMessage(4, (_v: unknown, q: Pbf) => q.writeStringField(1, k), null);
-      p.writeVarintField(5, 4096);
-    }, null);
-  }
-  const bytes = pbf.finish();
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-}
-
 describe('fetchLandFeatures', () => {
   // a block that straddles exactly two z13 tiles east–west
   const z = 13;
@@ -147,13 +130,14 @@ describe('fetchLandFeatures', () => {
           : [{ kind: 'park', box: [0, 0, 10, 10] }, { kind: 'wood', box: [10, 10, 20, 20] }],
       });
     };
-    const polys = await fetchLandFeatures(e, 'k e y', fetcher);
-    expect(polys).not.toBeNull();
+    const land = await fetchLandFeatures(e, 'k e y', fetcher);
+    expect(land).not.toBeNull();
+    const polys = land!.polygons;
     // west: water + forest; east: water + park + wood
-    expect(polys!.length).toBe(2 + 3);
-    expect(polys!.filter((p) => p.kind === 'water').length).toBe(2);
+    expect(polys.length).toBe(2 + 3);
+    expect(polys.filter((p) => p.kind === 'water').length).toBe(2);
     // the west tile's full-tile forest covers the west half of the block, not the east
-    const m = rasterizeMask(polys!, 16);
+    const m = rasterizeMask(polys, 16);
     const wood = (u: number, v: number) => m[(Math.floor(v * 16) * 16 + Math.floor(u * 16)) * 4 + 1];
     expect(wood(0.25, 0.5)).toBe(255);
     expect(wood(0.75, 0.5)).toBe(0);
@@ -169,10 +153,27 @@ describe('fetchLandFeatures', () => {
     expect(await fetchLandFeatures(e, 'key', fetcher)).toBeNull();
   });
 
+  it('collects road and waterway lines alongside the polygons', async () => {
+    const fetcher = async () =>
+      encodeTile({
+        roads: [
+          { kind: 'major_road', line: [[0, 2048], [4096, 2048]] },
+          { kind: 'major_road', line: [[0, 100], [4096, 100]], props: { is_tunnel: true } },
+          { kind: 'other', line: [[0, 200], [4096, 200]] },
+        ],
+        water: [{ kind: 'river', line: [[2048, 0], [2048, 4096]] }],
+      });
+    const land = await fetchLandFeatures(e, 'key', fetcher);
+    // two tiles, each one road and one river
+    expect(land!.lines.map((l) => l.kind).sort()).toEqual(['major_road', 'major_road', 'river', 'river']);
+    expect(land!.polygons.length).toBe(0);
+    expect(land!.lines[0].points.length).toBe(4);
+  });
+
   it('returns an empty list when the block is too large for any tile zoom', async () => {
     const big: DioramaExtent = { center: [60, 10], sideMeters: 200_000 };
     let called = false;
-    expect(await fetchLandFeatures(big, 'key', async () => { called = true; return new ArrayBuffer(0); })).toEqual([]);
+    expect(await fetchLandFeatures(big, 'key', async () => { called = true; return new ArrayBuffer(0); })).toEqual({ polygons: [], lines: [] });
     expect(called).toBe(false);
   });
 });

@@ -19,11 +19,38 @@ export interface MaskPolygon {
   rings: number[][];
 }
 
+/** 030 D1: road and waterway lines drawn into the line texture. */
+export type LineKind = 'highway' | 'major_road' | 'minor_road' | 'path' | 'river' | 'stream';
+
+/** One polyline in block coordinates, flat [u0, v0, u1, v1, …]. */
+export interface MaskLine {
+  kind: LineKind;
+  points: number[];
+}
+
+export interface LandFeatures {
+  polygons: MaskPolygon[];
+  lines: MaskLine[];
+}
+
 const WOOD_KINDS = new Set(['wood', 'forest', 'nature_reserve', 'park']);
 
 export function classifyFeature(layerName: string, props: Record<string, unknown>): LandKind | null {
   if (layerName === 'water') return 'water';
   if (layerName === 'landuse' && WOOD_KINDS.has(String(props.kind))) return 'wood';
+  return null;
+}
+
+const ROAD_KINDS = new Set<LineKind>(['highway', 'major_road', 'minor_road', 'path']);
+
+/** Tunnels are skipped: drawn on the surface they would cross mountains. */
+export function classifyLine(layerName: string, props: Record<string, unknown>): LineKind | null {
+  if (layerName === 'roads') {
+    if (props.is_tunnel === true) return null;
+    const kind = String(props.kind) as LineKind;
+    return ROAD_KINDS.has(kind) ? kind : null;
+  }
+  if (layerName === 'water') return props.kind === 'river' ? 'river' : 'stream';
   return null;
 }
 
@@ -106,20 +133,22 @@ export function rasterizeMask(polys: MaskPolygon[], size = 512): Uint8ClampedArr
 
 export type FetchBuffer = (url: string) => Promise<ArrayBuffer>;
 
+const LINESTRING = 2;
 const POLYGON = 3;
 
 /**
- * Water and wood polygons of every tile under the block, in block (u, v).
- * [] when the block is too large for any tile zoom; null when any tile fails,
+ * Water and wood polygons, road and waterway lines of every tile under the
+ * block, in block (u, v). Empty lists when the block is too large for any
+ * tile zoom; null when any tile fails,
  * so the caller draws terrain only instead of a forest cut off at a tile edge.
  */
 export async function fetchLandFeatures(
   e: DioramaExtent,
   key: string,
   fetcher: FetchBuffer,
-): Promise<MaskPolygon[] | null> {
+): Promise<LandFeatures | null> {
   const z = landTileZoom(e);
-  if (z === null) return [];
+  if (z === null) return { polygons: [], lines: [] };
   const tiles = coveringTiles(e, z);
   let buffers: ArrayBuffer[];
   try {
@@ -131,25 +160,29 @@ export async function fetchLandFeatures(
   } catch {
     return null;
   }
-  const out: MaskPolygon[] = [];
+  const polygons: MaskPolygon[] = [];
+  const lines: MaskLine[] = [];
   tiles.forEach((t, ti) => {
     const vt = new VectorTile(new Pbf(buffers[ti]));
-    for (const layerName of ['water', 'landuse']) {
+    for (const layerName of ['water', 'landuse', 'roads']) {
       const layer = vt.layers[layerName];
       if (!layer) continue;
       for (let i = 0; i < layer.length; i++) {
         const f = layer.feature(i);
-        if (f.type !== POLYGON) continue;
-        const kind = classifyFeature(layerName, f.properties);
-        if (!kind) continue;
-        const rings = f.loadGeometry().map((ring) => {
+        const toUV = (ring: Array<{ x: number; y: number }>) => {
           const flat: number[] = [];
           for (const p of ring) flat.push(...tileToUV(z, t.x, t.y, p.x, p.y, f.extent, e));
           return flat;
-        });
-        out.push({ kind, rings });
+        };
+        if (f.type === POLYGON) {
+          const kind = classifyFeature(layerName, f.properties);
+          if (kind) polygons.push({ kind, rings: f.loadGeometry().map(toUV) });
+        } else if (f.type === LINESTRING) {
+          const kind = classifyLine(layerName, f.properties);
+          if (kind) for (const part of f.loadGeometry()) lines.push({ kind, points: toUV(part) });
+        }
       }
     }
   });
-  return out;
+  return { polygons, lines };
 }
