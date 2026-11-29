@@ -5,10 +5,11 @@
  * 030 D2/D3 — rivers and roads from the line texture, an ink shoreline and
  * hand-drawn ripples on open water.
  */
-import { BAND_EDGES, RELIEF_INK, SHADE_FLAT } from '../../core/terrain/relief';
-import { BAND_BRIGHTNESS, sunVector } from '../lighting';
+import { BAND_EDGES, RELIEF_INK } from '../../core/terrain/relief';
+import { BAND_BRIGHTNESS } from '../lighting';
 import type { TerrainMesh } from '../mesh';
 import { compileProgram, floatAttrib, glf, glVec3, uniformLocations } from './glUtils';
+import { LIGHT_GLSL, LIGHT_UNIFORM_NAMES, setLightUniforms, type SceneLight } from './light';
 
 const PAPER = '#f4ecd8';
 const WOOD = '#c9d6a3';
@@ -26,10 +27,12 @@ uniform float uExag;
 out vec3 vNormal;
 out vec3 vAux;
 out float vH;
+out float vZ;
 void main() {
   vNormal = aNormal;
   vAux = aAux;
   vH = aPos.z / uExag;
+  vZ = aPos.z;
   gl_Position = uMatrix * vec4(aPos, 1.0);
 }`;
 
@@ -39,14 +42,13 @@ precision highp float;
 in vec3 vNormal;
 in vec3 vAux;
 in float vH;
+in float vZ;
 uniform sampler2D uMask;
 uniform sampler2D uLines;
 uniform float uContourMinor;
 uniform float uContourMajor;
 out vec4 outColor;
-
-// the sun never moves: a constant, not a uniform
-const vec3 SUN = ${glVec3(sunVector())};
+${LIGHT_GLSL}
 const vec3 PAPER = ${glVec3(PAPER)};
 const vec3 WOOD = ${glVec3(WOOD)};
 const vec3 WATER = ${glVec3(WATER)};
@@ -63,8 +65,10 @@ float lineAt(float x, float w) {
   return 1.0 - clamp(abs(fract(x + 0.5) - 0.5) / w, 0.0, 1.0);
 }
 
+// shade is the unclamped dot(n, sun): backlit slopes stay negative, so a
+// low sun still reaches the darkest band (031 D4)
 float band(float shade) {
-  float d = shade - ${glf(SHADE_FLAT)};
+  float d = shade - uShadeFlat;
   if (d >= ${glf(BAND_EDGES[0])}) return ${glf(BAND_BRIGHTNESS[0])};
   if (d >= ${glf(BAND_EDGES[1])}) return ${glf(BAND_BRIGHTNESS[1])};
   if (d >= ${glf(BAND_EDGES[2])}) return ${glf(BAND_BRIGHTNESS[2])};
@@ -110,7 +114,7 @@ void main() {
   vec3 col;
   if (kind < 0.5) {
     vec3 base = m.r > 0.5 ? WATER : (m.g > 0.5 ? WOOD : PAPER);
-    col = base * band(clamp(dot(n, SUN), 0.0, 1.0));
+    col = base * band(dot(n, uSun));
     float ink = 0.0;
     if (vH > 0.5) {
       // same thinning as the 2D layer: minor lines only where at least 6 px apart, major 3 px
@@ -126,18 +130,19 @@ void main() {
     float shore = fw > 0.0 ? 1.0 - clamp(abs(m.r - 0.5) / fw, 0.0, 1.0) : 0.0;
     ink = shore * 0.6;
     if (fe > 0.0) ink = max(ink, (1.0 - clamp(edge / fe, 0.0, 1.0)) * 0.85);
-    col = mix(col, INK, ink);
+    col = applyLight(mix(col, INK, ink), vZ);
   } else if (kind < 1.5) {
-    float light = 0.82 + 0.18 * clamp(dot(n, SUN) + 0.3, 0.0, 1.0);
+    float light = 0.82 + 0.18 * clamp(dot(n, uSun) + 0.3, 0.0, 1.0);
     col = mix(WALL, WALL * 0.78, lineAt(strata, wStrata) * 0.7) * light;
     if (ft > 0.0) col = mix(col, INK, (1.0 - clamp((1.0 - t) / ft, 0.0, 1.0)) * 0.85);
+    col *= uTint; // walls: tint only, the mist lies on the ground
   } else {
-    col = WALL * 0.6;
+    col = WALL * 0.6 * uTint;
   }
   outColor = vec4(col, 1.0);
 }`;
 
-const TERRAIN_UNIFORMS = ['uMatrix', 'uExag', 'uMask', 'uLines', 'uContourMinor', 'uContourMajor'] as const;
+const TERRAIN_UNIFORMS = ['uMatrix', 'uExag', 'uMask', 'uLines', 'uContourMinor', 'uContourMajor', ...LIGHT_UNIFORM_NAMES] as const;
 type TerrainUniform = (typeof TERRAIN_UNIFORMS)[number];
 
 export interface TerrainUniforms {
@@ -145,6 +150,7 @@ export interface TerrainUniforms {
   exag: number;
   contourMinor: number;
   contourMajor: number;
+  light: SceneLight;
 }
 
 export class TerrainProgram {
@@ -220,6 +226,7 @@ export class TerrainProgram {
     gl.uniform1f(this.loc.uExag, u.exag);
     gl.uniform1f(this.loc.uContourMinor, u.contourMinor);
     gl.uniform1f(this.loc.uContourMajor, u.contourMajor);
+    setLightUniforms(gl, this.loc, u.light);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.uniform1i(this.loc.uMask, 0);

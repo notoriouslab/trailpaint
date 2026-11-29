@@ -4,8 +4,8 @@
  * terrain is) and darkens towards its underside, so a stand of trees reads as
  * a canopy rather than scattered dots (T10 follow-up).
  */
-import { sunVector } from '../lighting';
-import { compileProgram, floatAttrib, glf, glVec3 } from './glUtils';
+import { compileProgram, floatAttrib, glf, glVec3, uniformLocations } from './glUtils';
+import { LIGHT_GLSL, LIGHT_UNIFORM_NAMES, setLightUniforms, type SceneLight } from './light';
 
 const SEG = 8;
 const RINGS = 4;
@@ -27,12 +27,15 @@ out vec3 vNormal;
 out float vPart;
 out float vTint;
 out float vZ;
+out float vWorldZ;
 void main() {
   vNormal = aNormal;
   vPart = aPart;
   vTint = aTint;
   vZ = aLocal.z;
-  gl_Position = uMatrix * vec4(aOffset + aLocal * aScale, 1.0);
+  vec3 world = aOffset + aLocal * aScale;
+  vWorldZ = world.z;
+  gl_Position = uMatrix * vec4(world, 1.0);
 }`;
 
 const FS = `#version 300 es
@@ -41,19 +44,22 @@ in vec3 vNormal;
 in float vPart;
 in float vTint;
 in float vZ;
-const vec3 SUN = ${glVec3(sunVector())};
+in float vWorldZ;
+${LIGHT_GLSL}
 out vec4 outColor;
 void main() {
-  float d = dot(normalize(vNormal), SUN);
+  float d = dot(normalize(vNormal), uSun);
   if (vPart > 0.5) {
-    outColor = vec4(${glVec3('#6b4f35')} * (0.75 + 0.25 * max(d, 0.0)), 1.0);
+    outColor = vec4(applyLight(${glVec3('#6b4f35')} * (0.75 + 0.25 * max(d, 0.0)), vWorldZ), 1.0);
     return;
   }
   vec3 crown = vTint < 0.5 ? ${glVec3('#8fae62')} : (vTint < 1.5 ? ${glVec3('#6f8f4a')} : ${glVec3('#5a7b40')});
-  float band = d > 0.55 ? 1.0 : (d > 0.15 ? 0.86 : 0.72);
+  // thresholds relative to flat ground (daylight: 0.55 and 0.15, as in 029)
+  float rel = d - uShadeFlat;
+  float band = rel > ${glf(0.55 - Math.SQRT1_2)} ? 1.0 : (rel > ${glf(0.15 - Math.SQRT1_2)} ? 0.86 : 0.72);
   // underside in its own shade: 0.78 at the crown base, 1 from two thirds up
   float under = mix(0.78, 1.0, smoothstep(${glf(CROWN_BASE)}, 0.75, vZ));
-  outColor = vec4(crown * band * under, 1.0);
+  outColor = vec4(applyLight(crown * band * under, vWorldZ), 1.0);
 }`;
 
 /**
@@ -109,6 +115,8 @@ export function treeGeometry() {
   };
 }
 
+const TREE_UNIFORMS = ['uMatrix', ...LIGHT_UNIFORM_NAMES] as const;
+
 export class TreeProgram {
   private readonly gl: WebGL2RenderingContext;
   private readonly program: WebGLProgram;
@@ -116,7 +124,7 @@ export class TreeProgram {
   private readonly buffers: WebGLBuffer[];
   private readonly count: number;
   private readonly instances: number;
-  private readonly uMatrix: WebGLUniformLocation | null;
+  private readonly loc: Record<(typeof TREE_UNIFORMS)[number], WebGLUniformLocation | null>;
 
   /** offsets: x, y, z per tree (scene metres); scale: tree height in metres. */
   constructor(gl: WebGL2RenderingContext, offsets: Float32Array, scale: number) {
@@ -143,14 +151,15 @@ export class TreeProgram {
     ];
     gl.bindVertexArray(null);
     this.count = geo.count;
-    this.uMatrix = gl.getUniformLocation(this.program, 'uMatrix');
+    this.loc = uniformLocations(gl, this.program, TREE_UNIFORMS);
   }
 
-  draw(matrix: Float32Array): void {
+  draw(matrix: Float32Array, light: SceneLight): void {
     if (this.instances === 0) return;
     const gl = this.gl;
     gl.useProgram(this.program);
-    gl.uniformMatrix4fv(this.uMatrix, false, matrix);
+    gl.uniformMatrix4fv(this.loc.uMatrix, false, matrix);
+    setLightUniforms(gl, this.loc, light);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, this.count, this.instances);
     gl.bindVertexArray(null);

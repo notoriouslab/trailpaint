@@ -135,8 +135,14 @@ export class RouteProgram {
         gl.drawArrays(gl.TRIANGLES, 0, it.count);
       }
     };
-    // the halo leaves depth alone so the line at the same depth still passes
+    // 031: a faint dashed ghost through whatever hides the route (buildings,
+    // a ridge), so the story line stays readable; the visible parts are
+    // drawn over it normally below
     gl.depthMask(false);
+    gl.disable(gl.DEPTH_TEST);
+    pass(2, LINE, 0.3, true);
+    gl.enable(gl.DEPTH_TEST);
+    // the halo leaves depth alone so the line at the same depth still passes
     pass(3.5, HALO, 0.85, false);
     gl.depthMask(true);
     pass(2, LINE, 0.95, true);

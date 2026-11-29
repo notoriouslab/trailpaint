@@ -6,6 +6,11 @@ describe('terrain fragment shader (030 T4)', () => {
     expect(TERRAIN_FS).toContain('uniform sampler2D uLines;');
   });
 
+  it('takes the sun from a uniform (031 D4)', () => {
+    expect(TERRAIN_FS).not.toContain('const vec3 SUN');
+    expect(TERRAIN_FS).toContain('uniform vec3 uSun;');
+  });
+
   it('takes every derivative and texture lookup before the first branch on kind', () => {
     const main = TERRAIN_FS.slice(TERRAIN_FS.indexOf('void main()'));
     const branch = main.indexOf('if (kind');

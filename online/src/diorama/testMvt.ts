@@ -1,12 +1,14 @@
 /**
  * Minimal Mapbox Vector Tile encoder for tests (030 T1): square polygons and
- * polylines in tile coordinates 0..4096, with string or boolean properties.
+ * polylines in tile coordinates 0..4096, with string, boolean or number properties.
  */
 import Pbf from 'pbf';
 
+type Prop = string | boolean | number;
+
 export type TestFeature =
-  | { kind: string; box: [number, number, number, number]; props?: Record<string, string | boolean> }
-  | { kind: string; line: Array<[number, number]>; props?: Record<string, string | boolean> };
+  | { kind: string; box: [number, number, number, number]; props?: Record<string, Prop> }
+  | { kind: string; line: Array<[number, number]>; props?: Record<string, Prop> };
 
 const zigzag = (n: number) => (n << 1) ^ (n >> 31);
 const command = (id: number, count: number) => (count << 3) | id;
@@ -31,7 +33,7 @@ export function encodeTile(layers: Record<string, TestFeature[]>): ArrayBuffer {
   const pbf = new Pbf();
   for (const [name, feats] of Object.entries(layers)) {
     const keys: string[] = [];
-    const values: Array<string | boolean> = [];
+    const values: Prop[] = [];
     const index = <T,>(list: T[], v: T) => {
       const i = list.indexOf(v);
       return i >= 0 ? i : list.push(v) - 1;
@@ -55,6 +57,7 @@ export function encodeTile(layers: Record<string, TestFeature[]>): ArrayBuffer {
       for (const v of values) {
         p.writeMessage(4, (_v: unknown, q: Pbf) => {
           if (typeof v === 'boolean') q.writeBooleanField(7, v);
+          else if (typeof v === 'number') q.writeDoubleField(3, v);
           else q.writeStringField(1, v);
         }, null);
       }

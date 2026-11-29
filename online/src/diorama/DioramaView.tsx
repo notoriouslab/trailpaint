@@ -34,6 +34,9 @@ import { loadScene, MASK_SIZE, type Scene } from './loadScene';
 import { TerrainProgram } from './gl/terrainProgram';
 import { RouteProgram, type RoutePath } from './gl/routeProgram';
 import { TreeProgram } from './gl/treeProgram';
+import { BuildingProgram } from './gl/buildingProgram';
+import type { SceneLight } from './gl/light';
+import { lightUniforms, nextLight, readLightPref, writeLightPref, type LightId } from './lightPresets';
 import './diorama.css';
 
 export interface DioramaProps {
@@ -61,12 +64,14 @@ interface Tween {
   yawDelta?: number;
 }
 
-/** What the camera frames: the block from its base to the top of the tallest tree. */
+/** What the camera frames: the block from its base to the top of the tallest tree or roof. */
 const blockFrame = (scene: Scene): BlockFrame => ({
   sideMeters: scene.extent.sideMeters,
   zMin: scene.baseZ,
-  zMax: scene.zTop + scene.treeHeight,
+  zMax: Math.max(scene.zTop + scene.treeHeight, scene.buildingTop),
 });
+
+const LIGHT_ICON: Record<LightId, string> = { day: '☀', morning: '🌫', dusk: '🌇' };
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
@@ -107,6 +112,9 @@ function DioramaInner({
   // a selection waits here until its pin exists (cumulative mode pulls the year first, 030 D4)
   const pendingFollow = useRef<number | null>(activeIndex);
   const prevActive = useRef(activeIndex);
+  // 031 D4: time of day, remembered in the browser; the ref feeds the draw loop
+  const [light, setLight] = useState<LightId>(readLightPref);
+  const lightRef = useRef<LightId>('day');
 
   const requestDraw = useCallback(() => {
     if (frameReq.current) return;
@@ -193,6 +201,7 @@ function DioramaInner({
     const mesh = buildTerrainMesh(scene.heights, scene.grid, side, scene.exag, scene.baseZ);
     const terrain = new TerrainProgram(gl, mesh, meshAux(scene.grid), scene.mask, MASK_SIZE, scene.lines, scene.lineSize);
     const trees = new TreeProgram(gl, scene.treeOffsets, scene.treeHeight);
+    const buildings = new BuildingProgram(gl, scene.buildings);
     const paths: RoutePath[] = project.routes
       .filter((r) => !r.hidden && r.pts.length > 1)
       .map((r) => ({
@@ -235,8 +244,10 @@ function DioramaInner({
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      terrain.draw({ matrix: m, exag: scene.exag, contourMinor: scene.contour.minor, contourMajor: scene.contour.major });
-      trees.draw(m);
+      const sceneLight: SceneLight = { ...lightUniforms(lightRef.current), zRange: [scene.zBottom, scene.zTop] };
+      terrain.draw({ matrix: m, exag: scene.exag, contourMinor: scene.contour.minor, contourMajor: scene.contour.major, light: sceneLight });
+      trees.draw(m, sceneLight);
+      buildings.draw(m, sceneLight);
       // screen scale at the look-at point, for the dash pattern and panning
       const mid = (frame.zMin + frame.zMax) / 2;
       const yaw = (cam.yaw * Math.PI) / 180;
@@ -276,6 +287,7 @@ function DioramaInner({
       // effect on the same canvas, and loseContext() would leave it unusable
       terrain.dispose();
       trees.dispose();
+      buildings.dispose();
       routes.dispose();
     };
   }, [scene, project, glEpoch, requestDraw]);
@@ -285,6 +297,11 @@ function DioramaInner({
     pinsRef.current = pins;
     requestDraw();
   }, [pins, activeIndex, requestDraw]);
+
+  useEffect(() => {
+    lightRef.current = light;
+    requestDraw();
+  }, [light, requestDraw]);
 
   // camera: the intro turn once, then follow each new selection (030 D4/D5)
   const site = project.layout === 'site';
@@ -380,7 +397,7 @@ function DioramaInner({
   const showCard = !site && activePin && closedCard !== activeIndex;
 
   return (
-    <div className="diorama" onContextMenu={(e) => e.preventDefault()}>
+    <div className={`diorama diorama--${light}`} onContextMenu={(e) => e.preventDefault()}>
       {/* input lives on the canvas only: pins, card and buttons are siblings, so
           their clicks, scrolls and double-clicks never reach the camera */}
       <canvas
@@ -439,9 +456,24 @@ function DioramaInner({
       )}
 
       {scene && (
+        <button
+          className="diorama__light"
+          aria-label={`${t(`player.diorama.light.${light}`)} (${t('player.diorama.light.switch')})`}
+          title={`${t(`player.diorama.light.${light}`)} (${t('player.diorama.light.switch')})`}
+          onClick={() => {
+            const next = nextLight(light);
+            writeLightPref(next);
+            setLight(next);
+          }}
+        >
+          {LIGHT_ICON[light]}
+        </button>
+      )}
+
+      {scene && (
         <div className="diorama__attrib">
           Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Terrain Tiles</a> (SRTM, USGS 3DEP, GMTED)
-          {(scene.mask || scene.lines) && ' · © OpenStreetMap contributors, Protomaps'}
+          {(scene.mask || scene.lines || scene.buildings.length > 0) && ' · © OpenStreetMap contributors, Protomaps'}
         </div>
       )}
     </div>

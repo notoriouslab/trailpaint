@@ -5,6 +5,8 @@ import type { Project } from '../core/models/types';
 import { TILE_SIZE } from '../core/terrain/elevationSource';
 import { loadScene } from './loadScene';
 import { encodeTile } from './testMvt';
+import { dioramaExtent } from './extent';
+import { tileX, tileY } from './tiles';
 
 const ROOT = resolve(__dirname, '../../..');
 const passion: Project = JSON.parse(readFileSync(resolve(ROOT, 'stories/passion-week/passion.trailpaint.json'), 'utf8'));
@@ -44,6 +46,7 @@ describe('loadScene', () => {
     expect(scene!.baseZ).toBeCloseTo(750 * 2 - 0.08 * scene!.extent.sideMeters);
     expect(scene!.mask).toBeNull();
     expect(scene!.lines).toBeNull();
+    expect(scene!.buildings.length).toBe(0);
     expect(scene!.treeOffsets.length).toBe(0);
     expect(scene!.contour.minor).toBe(20);
     const total = progress[0][1];
@@ -78,6 +81,29 @@ describe('loadScene', () => {
     expect(scene!.lineSize).toBe(2048);
     expect(scene!.lines!.length).toBe(2048 * 2048 * 2);
     expect(scene!.lines!.some((v) => v > 0)).toBe(true);
+  });
+
+  it('stands a building on the ground when a z15 tile has one', async () => {
+    const empty = encodeTile({});
+    // only the z15 tile under the block centre has the house, at that tile's middle
+    const e = dioramaExtent(passion)!;
+    const n = 2 ** 15;
+    const fx = tileX(e.center[1], n), fy = tileY(e.center[0], n);
+    const tx = Math.floor(fx), ty = Math.floor(fy);
+    const px = Math.round((fx - tx) * 4096), py = Math.round((fy - ty) * 4096);
+    const house = encodeTile({ buildings: [{ kind: 'building', box: [px - 50, py - 50, px + 50, py + 50], props: { height: 12 } }] });
+    const scene = await loadScene(passion, {
+      viewportWidth: 1280,
+      protomapsKey: 'key',
+      fetchDemPixels: async () => flatTile(100),
+      fetchBuffer: async (url) => (url.includes(`/15/${tx}/${ty}.mvt`) ? house : empty),
+    });
+    const b = scene!.buildings;
+    expect(b.length).toBe(7);
+    expect(b[2]).toBeCloseTo(100 * scene!.exag); // flat ground: base on the ground
+    expect(b[6]).toBeCloseTo(12 * scene!.exag);
+    expect(scene!.buildingTop).toBeCloseTo(112 * scene!.exag);
+    expect(scene!.zBottom).toBeCloseTo(100 * scene!.exag);
   });
 
   it('uses the phone grid on narrow viewports', async () => {

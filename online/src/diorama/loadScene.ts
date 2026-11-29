@@ -9,7 +9,9 @@ import { DemCache, type FetchTile } from '../core/terrain/demCache';
 import { terrariumSource } from '../core/terrain/elevationSource';
 import { smooth3 } from '../core/terrain/relief';
 import { baseZ, dioramaContourInterval, dioramaExtent, exaggeration, gridSize, isNarrowViewport, pickDemZoom, type DioramaExtent } from './extent';
-import { buildMosaic, sampleHeights, scenePoint } from './dem';
+import { buildMosaic, heightAtUV, sampleHeights, scenePoint } from './dem';
+import { fetchBuildings, RAW_STRIDE } from './buildings';
+import { BUILDING_STRIDE } from './gl/buildingProgram';
 import { fetchLandFeatures, rasterizeMask, type FetchBuffer } from './landMask';
 import { rasterizeLines } from './lineMask';
 import { coveringTiles } from './tiles';
@@ -23,6 +25,9 @@ const SMOOTH_PASSES = 2;
 // 030 D1: road and river texture, halved on phones
 const LINE_SIZE_DESKTOP = 2048;
 const LINE_SIZE_PHONE = 1024;
+// 031 D2: most buildings kept, largest first
+const BUILDINGS_DESKTOP = 20000;
+const BUILDINGS_PHONE = 8000;
 
 export interface Scene {
   extent: DioramaExtent;
@@ -32,11 +37,17 @@ export interface Scene {
   baseZ: number;
   /** Highest exaggerated surface point (scene metres). */
   zTop: number;
+  /** Lowest exaggerated ground point (scene metres): the bottom of the mist. */
+  zBottom: number;
   contour: { minor: number; major: number };
   mask: Uint8ClampedArray | null;
   /** lineSize² × 2 (R road, G river), or null without land data. */
   lines: Uint8Array | null;
   lineSize: number;
+  /** BUILDING_STRIDE floats per building (cx, cy, zBase, w, d, angle, h), scene metres. */
+  buildings: Float32Array;
+  /** Highest roof (scene metres), or −Infinity without buildings. */
+  buildingTop: number;
   /** x, y, z per tree, scene metres. */
   treeOffsets: Float32Array;
   treeHeight: number;
@@ -84,7 +95,13 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
         return null;
       })
     : Promise.resolve(null);
-  const [grids, land] = await Promise.all([demP, landP]);
+  const narrow = isNarrowViewport(opts.viewportWidth);
+  const buildingsP = opts.protomapsKey
+    ? fetchBuildings(extent, opts.protomapsKey, opts.fetchBuffer, narrow ? BUILDINGS_PHONE : BUILDINGS_DESKTOP).catch(() => null)
+    : Promise.resolve(null);
+  const [grids, land, rawBuildings] = await Promise.all([demP, landP, buildingsP]);
+  // terrain still renders, just without buildings
+  if (opts.protomapsKey && rawBuildings === null) console.warn('diorama: buildings unavailable');
   if (grids.some((g) => g === null)) return null;
 
   let heights = sampleHeights(buildMosaic(tiles, grids as Float32Array[], z), extent, grid);
@@ -99,7 +116,6 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
   }
 
   const mask = land && land.polygons.length > 0 ? rasterizeMask(land.polygons, MASK_SIZE) : null;
-  const narrow = isNarrowViewport(opts.viewportWidth);
   const lineSize = narrow ? LINE_SIZE_PHONE : LINE_SIZE_DESKTOP;
   const lines = land && land.lines.length > 0 ? rasterizeLines(land.lines, lineSize, side) : null;
   const uvTrees = mask
@@ -108,6 +124,26 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
   const treeOffsets = new Float32Array(uvTrees.length * 3);
   uvTrees.forEach(([u, v], k) => treeOffsets.set(scenePoint(heights, grid, side, exag, u, v), k * 3));
 
+  // boxes sit on the ground at their centre and reach down one grid cell's
+  // height difference, so a box on a slope does not float (031 D2)
+  const raw = rawBuildings ?? new Float32Array(0);
+  const count = raw.length / RAW_STRIDE;
+  const buildings = new Float32Array(count * BUILDING_STRIDE);
+  let buildingTop = -Infinity;
+  for (let k = 0; k < count; k++) {
+    const r = k * RAW_STRIDE;
+    const u = raw[r + 6], v = raw[r + 7];
+    const i = Math.min(grid - 2, Math.floor(u * (grid - 1)));
+    const j = Math.min(grid - 2, Math.floor(v * (grid - 1)));
+    const corners = [heights[j * grid + i], heights[j * grid + i + 1], heights[(j + 1) * grid + i], heights[(j + 1) * grid + i + 1]];
+    const drop = Math.max(...corners) - Math.min(...corners);
+    const ground = heightAtUV(heights, grid, u, v);
+    const zBase = (ground - drop) * exag;
+    const h = (raw[r + 5] + drop) * exag;
+    buildings.set([raw[r], raw[r + 1], zBase, raw[r + 2], raw[r + 3], raw[r + 4], h], k * BUILDING_STRIDE);
+    buildingTop = Math.max(buildingTop, zBase + h);
+  }
+
   return {
     extent,
     grid,
@@ -115,10 +151,13 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     exag,
     baseZ: baseZ(lo, side, exag),
     zTop: hi * exag,
+    zBottom: lo * exag,
     contour: dioramaContourInterval(side),
     mask,
     lines,
     lineSize,
+    buildings,
+    buildingTop,
     treeOffsets,
     // 1.5 % of the side (T10 follow-up, was 1 %): visible at any block size up to 10 km
     treeHeight: Math.max(27, side * 0.015),
