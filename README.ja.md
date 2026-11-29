@@ -4,7 +4,7 @@
 
 > **手描き風ルートマップ作成ツール** — 旅をひとつの物語る地図に。バックエンド不要、PWA インストール対応、三言語自動判定。
 
-[![Version](https://img.shields.io/badge/version-1.10.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.11.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -90,7 +90,7 @@ GPS 付きで撮影 → ドラッグ＆ドロップ → 座標・時系列・逆
 
 ## Story Player：地図が物語る
 
-**[Story Player](https://trailpaint.org/app/player/)** は静的な地図を自動ツアーに変えます：fly-to アニメーション、写真カード、BGM、フルスクリーン — 展示・授業・ウェブ埋め込みに。「立体」ボタンでルートを回転できる手描き地形ブロックに載せ、森林には木が自動で生えます。
+**[Story Player](https://trailpaint.org/app/player/)** は静的な地図を自動ツアーに変えます：fly-to アニメーション、写真カード、BGM、フルスクリーン — 展示・授業・ウェブ埋め込みに。「立体」ボタンでルートを回転できる手描き地形ブロックに載せ、森林には木が自動で生え、道路・川・水辺の線も描かれます。再生中はカメラが各スポットへ移動します。
 
 - **⏱ 年代スライダー** — ドラッグで歴史地図をクロスフェード切替（全 16 種：中央研究院の中国七王朝（前漢〜清）と台湾歴史地図 1897〜1993 の 8 枚、ローマ帝国 AD 200）、スポットも年代で明滅
 - **📚 コンピレーション** — 複数の物語を 1 つのプレイヤーに束ね、物語順・年代順で再生
