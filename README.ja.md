@@ -4,7 +4,7 @@
 
 > **手描き風ルートマップ作成ツール** — 旅をひとつの物語る地図に。バックエンド不要、PWA インストール対応、三言語自動判定。
 
-[![Version](https://img.shields.io/badge/version-1.12.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.13.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -64,6 +64,10 @@ GPS 付きで撮影 → ドラッグ＆ドロップ → 座標・時系列・逆
 
 地名検索、スポット追加、手描き風ルート描画。スマホはタップで追加、デスクトップはツールドックとプロパティパネルで快適に。地図には手描き風の陰影と等高線が自動で重なります（ベースマップメニューでオフ可）。
 
+**周辺スポットの提案**：スポットを選ぶと、60 m 以内にある OpenStreetMap の名前付き地点が名前欄の下に並び、タップで名前と対応アイコンを適用できます。検索結果が英語名のときや、地図上の任意の場所に置いたときに便利です。
+
+![周辺スポットの提案 — 検索結果は英語の Dadaocheng Wharf、近くの 大稻埕碼頭（レンタサイクル、乗り場）などをタップで適用](./examples/editor-nearby.jpg)
+
 ![インポート画面 — よく使う操作を上部に、他形式は折りたたみ](./examples/import-wizard.jpg)
 
 **対応インポート形式：** 写真（EXIF）、GPX（登山アプリ）、KML（Google マイマップ）、GeoJSON、.trailpaint バックアップ、スクリーンショットをベースマップに
@@ -100,7 +104,7 @@ GPS 付きで撮影 → ドラッグ＆ドロップ → 座標・時系列・逆
 <sub>上：九份老街から金瓜石。左はエディタの平面地図、右はプレイヤーで「立体」を押した谷。下：大安森林公園、各スポットのポールに番号とアイコン。</sub>
 
 - **▶ 自動ツアー** — スポットを順に飛び、写真・カード・BGM・フルスクリーン
-- **🧊 立体ビュー** — 回転できる手描き地形にルートを載せ、森・川・建物を自動で描き、各スポットに番号とアイコン付きの細いポールを立てる；昼・朝もや・夕暮れの光
+- **🧊 立体ビュー** — 回転できる手描き地形にルートを載せ、森・川・建物を自動で描き、各スポットに番号とアイコン付きの細いポールを立て、地名・山の標高・鉄道も表示；昼・朝もや・夕暮れの光
 - **⏱ 年代スライダー** — ドラッグで歴史地図をクロスフェード切替（全 16 種：中央研究院の中国七王朝（前漢〜清）と台湾歴史地図 1897〜1993 の 8 枚、ローマ帝国 AD 200）、スポットも年代で明滅
 - **📚 コンピレーション** — 複数の物語を 1 つのプレイヤーに束ね、物語順・年代順で再生
 - **📮 ポストカード** — スポットごとにワンタップで 1080×1080 の正方形画像（地図 + カード + 年代スタンプ）

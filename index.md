@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.12.0
+Version: 1.13.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -140,6 +140,16 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.13.0 Place Names, Peaks and Railways (2026-11)
+
+The 3D view now labels place names, the highest peaks with their elevation, and draws railways; the editor suggests a name and icon from nearby OpenStreetMap places. 立體視角標出地名、最高山峰與高程，並畫出鐵道；編輯器會依附近的 OSM 地點建議名稱與圖示。
+
+- Place names follow the block size: villages and neighbourhoods on small blocks, only cities and towns on large ones (at most 8, 5 on phones). 地名依地塊大小選層級，小地塊到里與聚落，大地塊只有城鎮（最多 8 個，手機 5 個）。
+- The five highest peaks show their name and elevation, read from the terrain data (a few metres below the official height). 最高 5 座山峰標出名稱與高程，高程取自地形資料，可能比官方標高低幾公尺。
+- Labels step aside for spot tags and for each other; the Aa button hides them, and the choice is remembered. 標籤會讓開景點標籤與彼此重疊；按 Aa 鈕可隱藏，選擇會被記住。
+- Railways are drawn with cross ties, metro and light rail as thin lines; tunnels and disused lines are skipped. 鐵路畫成帶橫枕的線，捷運與輕軌為細線；隧道與廢棄路線不畫。
+- In the editor, the spot panel lists up to three named places within 60 m; tap one to use its name and icon. 編輯器的景點面板列出 60 公尺內最多 3 個地點，點一下套用名稱與圖示。
 
 ## v1.12.0 Spot Tags in 3D (2026-11)
 

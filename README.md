@@ -4,7 +4,7 @@
 
 > **手繪風路線地圖工具** — 把一趟旅程變成一張會說故事的插畫地圖。零後端、PWA 可裝機、三語自動偵測。
 
-[![Version](https://img.shields.io/badge/version-1.12.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.13.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -64,6 +64,10 @@ TrailPaint 的使用節奏是三步：**先收集，再編輯，最後分享**�
 
 搜尋地點、加景點、畫手繪風路線。手機上點地圖任意處即彈出「在此加景點」，桌機有完整工具列與屬性面板。地圖自動疊上手繪風的山影與等高線（底圖選單可關）。
 
+**附近地點建議**：選取景點時，名稱欄下方列出 60 公尺內 OpenStreetMap 上有名字的地點，點一下就套用名稱與對應圖示。搜尋結果是英文名、或只是在地圖上隨手點的位置，都能一鍵換成在地名稱。
+
+![附近地點建議 — 搜尋結果是英文 Dadaocheng Wharf，附近列出大稻埕碼頭（自行車租借、站點）與景點，點一下套用](./examples/editor-nearby.jpg)
+
 ![匯入視窗 — 高頻動作置頂，其他格式收合](./examples/import-wizard.jpg)
 
 **支援匯入格式：** 照片（EXIF）、GPX（登山 App）、KML（Google My Maps）、GeoJSON、.trailpaint 備份檔、截圖作為底圖
@@ -110,7 +114,7 @@ TrailPaint 的使用節奏是三步：**先收集，再編輯，最後分享**�
 <sub>上：九份老街到金瓜石，左邊是編輯器裡的平面地圖，右邊是播放器按「立體」後的山谷。下：大安森林公園，景點竿頂標籤顯示編號與圖示。</sub>
 
 - **▶ 自動導覽** — 逐點飛過去，照片、說明卡、背景音樂與全螢幕
-- **🧊 立體視角** — 路線放上可旋轉的手繪地形，樹林、河流、建築自動長出，每個景點立一根竿子標上編號與圖示；可切白天、清晨薄霧、黃昏
+- **🧊 立體視角** — 路線放上可旋轉的手繪地形，樹林、河流、建築自動長出，每個景點立一根竿子標上編號與圖示，並標出地名、山峰高程與鐵道；可切白天、清晨薄霧、黃昏
 - **⏱ 年代滑桿** — 拖動即 cross-fade 切換歷史底圖（16 張：中研院中國七朝（西漢至清）、臺灣百年歷史地圖 1897 至 1993 共 8 張、AD 200 羅馬），景點依年代漸隱
 - **📚 合輯** — 多個故事段落綁成一個播放器，可依故事順序或跨故事年代排序
 - **📮 明信片** — 每個景點一鍵生成 1080×1080 方圖（地圖 + 景點卡 + 年代印章）
