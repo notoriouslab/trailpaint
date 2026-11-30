@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.14.1
+Version: 1.15.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -137,6 +137,14 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.15.0 Simpler Export, 3D in the Editor (2026-11)
+
+The export window is simpler, and the 3D view is one tap away while editing. 匯出更清爽，編輯時也能直接看立體。
+
+- Image export keeps three ratios (original, 1:1, 9:16) and one hand-drawn paper frame; the 4:3 ratio, frame and filter choices and the AI style prompt are gone. 匯出圖片保留三種比例與紙感手繪邊框，拿掉 4:3、邊框與濾鏡選擇、AI 風格提示詞。
+- The editor's "🏔 3D" button previews the scene full screen. 編輯器「🏔 立體」鈕可全螢幕預覽立體場景。
+- Tick "Open story mode in 3D" in the preview and story mode and share links start in 3D; embeds stay flat. 預覽中勾選「故事模式從立體開始」，故事模式與分享連結就從立體開場，嵌入維持平面。
 
 ## v1.14.1 3D Tags Make Room (2026-11)
 

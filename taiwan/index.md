@@ -3,7 +3,7 @@
 URL: https://trailpaint.org/taiwan/
 Parent: https://trailpaint.org/
 Languages: zh-TW
-Version: 1.14.1
+Version: 1.15.0
 
 ## 這是什麼 / What is This
 

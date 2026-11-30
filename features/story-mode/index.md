@@ -26,7 +26,11 @@ Language: zh-TW
 
 ![九份老街到金瓜石：平面地圖](https://trailpaint.org/examples/player-jiufen-2d.jpg) ![九份老街到金瓜石：立體視角](https://trailpaint.org/examples/player-jiufen-3d.jpg)
 
-![絲路 2000 年合輯：年代滑桿切到唐代](https://trailpaint.org/examples/silk-road-2000-compilation.jpg)
+左：平面地圖；右：按「立體」後的山谷。
+
+![絲路 2000 年合輯：年代滑桿切到唐代，長安景點卡](https://trailpaint.org/examples/silk-road-2000-compilation.jpg)
+
+年代滑桿：絲路 2000 年合輯切到唐代。
 
 ## 兩種啟動方式
 
