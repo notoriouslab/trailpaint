@@ -16,6 +16,8 @@ import './core/components/desktop/DesktopLayout.css';
 import ExportWizard from './core/components/ExportWizard';
 import ImportWizard from './core/components/ImportWizard';
 import FloatingActions from './core/components/FloatingActions';
+import EditorDiorama from './core/components/EditorDiorama';
+import { useDioramaEligible } from './core/hooks/useDioramaEligible';
 import UpdatePrompt from './core/components/UpdatePrompt';
 import { registerWebMCP } from './core/utils/webMCP';
 import { captureMap, saveProject, exportGeojson, exportKml } from './map/ExportButton';
@@ -70,6 +72,11 @@ export default function App() {
   const mode = useProjectStore((s) => s.mode);
   const [dragOver, setDragOver] = useState(false);
   const [exportWizardOpen, setExportWizardOpen] = useState(false);
+  // 037 D5: the 3D preview layer
+  const [dioramaOpen, setDioramaOpen] = useState(false);
+  const dioramaEligible = useDioramaEligible();
+  const openDiorama = useCallback(() => setDioramaOpen(true), []);
+  const closeDiorama = useCallback(() => setDioramaOpen(false), []);
   const [capturedImage, setCapturedImage] = useState<CapturedMap | null>(null);
   const [importWizard, setImportWizard] = useState<{ open: boolean; section?: 'photos' | 'paste' }>({ open: false });
   const spotCount = useProjectStore((s) => s.project.spots.length);
@@ -238,6 +245,7 @@ export default function App() {
           <TopBar
             onOpenImportWizard={handleOpenImportWizard}
             onOpenExportWizard={handleOpenExportWizard}
+            onOpenDiorama={dioramaEligible ? openDiorama : undefined}
           />
           <ToolDock />
           {listColumnOpen && (
@@ -251,6 +259,7 @@ export default function App() {
           onFlyTo={flyTo}
           onOpenExportWizard={handleOpenExportWizard}
           onOpenImportWizard={handleOpenImportWizard}
+          onOpenDiorama={dioramaEligible ? openDiorama : undefined}
         />
       )}
       <div className="map-container">
@@ -277,6 +286,7 @@ export default function App() {
               onExport={handleOpenExportWizard}
               onImport={handleOpenImportWizard}
               onToggleSettings={() => useProjectStore.getState().setSidebarOpen(true)}
+              onOpenDiorama={dioramaEligible ? openDiorama : undefined}
               onStoryMode={useProjectStore.getState().project.spots.length > 0 ? () => {
                 openStoryMode(useProjectStore.getState().project);
               } : undefined}
@@ -285,6 +295,7 @@ export default function App() {
         )}
       </div>
       {isDesktop && <PropertiesPanel />}
+      {dioramaOpen && <EditorDiorama onClose={closeDiorama} />}
       {exportWizardOpen && (
         <ExportWizard
           baseImage={capturedImage}

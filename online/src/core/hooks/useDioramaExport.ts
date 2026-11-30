@@ -9,6 +9,7 @@ import type { CapturedMap, ExportFormat } from '../utils/exportRenderer';
 import type { Project } from '../models/types';
 import { useProjectStore } from '../store/useProjectStore';
 import { isDioramaEligible } from '../../diorama/extent';
+import { hasWebGL2 } from '../../diorama/webgl';
 import type { Capturer, CameraAction, CameraState, LightId } from '../../diorama/exportShot';
 
 type ShotModule = typeof import('../../diorama/exportShot');
@@ -20,23 +21,7 @@ const DIORAMA_SIZE: Record<ExportFormat, [number, number]> = {
   full: [1200, 900],
   '1:1': [1080, 1080],
   '9:16': [675, 1200],
-  '4:3': [1200, 900],
 };
-
-let webgl2Cache: boolean | null = null;
-/** WebGL2 support, probed once; the probe's context is released at once. */
-function hasWebGL2(): boolean {
-  if (webgl2Cache === null) {
-    try {
-      const gl = document.createElement('canvas').getContext('webgl2');
-      webgl2Cache = gl !== null;
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      webgl2Cache = false;
-    }
-  }
-  return webgl2Cache;
-}
 
 interface Options {
   project: Project;

@@ -27,9 +27,9 @@
     {
       "name": "export-png-illustration",
       "type": "web-app",
-      "description": "Export the trail map as a high-resolution PNG illustration. Multiple aspect ratios (1:1 IG, 9:16 Story, 4:3, original), 3 border styles, 2 style filters, optional stats overlay.",
+      "description": "Export the trail map as a high-resolution PNG illustration. Aspect ratios 1:1 (IG), 9:16 (Story) or original, hand-drawn paper frame, optional stats overlay, flat or 3D terrain view.",
       "url": "https://trailpaint.org/app/",
-      "sha256": "8c255715a71d25404d78e30f587a0b3b7c1135ee5c9eb428fdd9431af1d721ca"
+      "sha256": "78b53955900b562c3bc0f3035abc934512d45b4fa9f4593e195ed7165424a9cf"
     },
     {
       "name": "share-link-backend",

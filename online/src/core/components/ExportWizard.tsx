@@ -1,16 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useProjectStore } from '../store/useProjectStore';
-import {
-  renderExportCanvas,
-  type ExportFormat,
-  type ExportBorderStyle,
-  type StyleFilter,
-  type CapturedMap,
-} from '../utils/exportRenderer';
-import { applyStyleFilter } from '../utils/styleFilters';
+import { renderExportCanvas, type ExportFormat, type CapturedMap } from '../utils/exportRenderer';
 import { createBackendShare } from '../utils/shareLink';
 import { buildProjectEmbedHtml } from '../utils/embedCode';
-import { t, currentLocale } from '../../i18n';
+import { t } from '../../i18n';
 import type { CameraAction } from '../../diorama/exportShot';
 import { useDioramaExport, type ExportView } from '../hooks/useDioramaExport';
 import ChipGroup from './ChipGroup';
@@ -30,9 +23,7 @@ interface ExportWizardProps {
 type WizardTab = 'image' | 'backup' | 'interop';
 const WIZARD_TABS: WizardTab[] = ['image', 'backup', 'interop'];
 
-const FORMATS: ExportFormat[] = ['full', '1:1', '9:16', '4:3'];
-const BORDERS: ExportBorderStyle[] = ['classic', 'paper', 'minimal'];
-const FILTERS: StyleFilter[] = ['original', 'sketch'];
+const FORMATS: ExportFormat[] = ['full', '1:1', '9:16'];
 const VIEWS: ExportView[] = ['flat', '3d'];
 const LABEL_CHOICES = [true, false] as const;
 
@@ -71,44 +62,10 @@ const FORMAT_LABEL: Record<ExportFormat, () => string> = {
   'full': () => t('export.format.full'),
   '1:1': () => t('export.format.1:1'),
   '9:16': () => t('export.format.9:16'),
-  '4:3': () => t('export.format.4:3'),
-};
-const BORDER_LABEL: Record<ExportBorderStyle, () => string> = {
-  classic: () => t('export.border.classic'),
-  paper: () => t('export.border.paper'),
-  minimal: () => t('export.border.minimal'),
-};
-const FILTER_LABEL: Record<StyleFilter, () => string> = {
-  original: () => t('export.filter.original'),
-  sketch: () => t('export.filter.sketch'),
 };
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[/\\:*?"<>|]/g, '_').slice(0, 100) || 'Untitled';
-}
-
-type AiStyle = 'japanese' | 'treasure' | 'kawaii';
-
-const AI_STYLES: AiStyle[] = ['japanese', 'treasure', 'kawaii'];
-
-const LOCALE_LABEL_INSTRUCTION: Record<string, string> = {
-  'zh-TW': 'All text labels on the map MUST be written in Traditional Chinese (繁體中文). Do NOT use Simplified Chinese or garbled characters.',
-  'ja': 'All text labels on the map MUST be written in Japanese (日本語).',
-  'en': 'All text labels on the map should be written in English.',
-};
-
-function getAiPrompt(routeName: string, aiStyle: AiStyle): string {
-  const name = routeName.replace(/[^\p{L}\p{N}\s\-·—.,()]/gu, '').trim().slice(0, 100) || 'a hiking trail';
-  const base = `An illustrated trail map of "${name}"`;
-  const langRule = LOCALE_LABEL_INSTRUCTION[currentLocale] ?? LOCALE_LABEL_INSTRUCTION['en'];
-
-  const prompts: Record<AiStyle, string> = {
-    japanese: `${base}, Japanese hand-drawn cartographic style (手描き地図). Warm washi paper texture, soft watercolor washes for terrain, delicate ink outlines, handwritten-style labels. Muted earth tones with gentle greens and warm browns. Illustrated travel journal (旅ノート) aesthetic. ${langRule}`,
-    treasure: `${base} in antique treasure map style. Aged parchment with burnt edges and coffee stains, ornate compass rose, hand-drawn topographic features with hachure shading, sea-monster-style decorative illustrations in margins. Sepia ink with gold and deep brown tones. Old-world cartography aesthetic, as if drawn by an 18th-century explorer. ${langRule}`,
-    kawaii: `${base} in cute kawaii cartoon style. Rounded soft shapes, pastel color palette (mint green, baby pink, cream, lavender), tiny smiling trees and clouds, chibi-style hikers, bubble-letter labels. Flat design with subtle shadows. Cheerful, cozy, sticker-sheet aesthetic. ${langRule}`,
-  };
-
-  return prompts[aiStyle];
 }
 
 const PAN_STEP = 80; // pixels per click
@@ -143,8 +100,6 @@ export default function ExportWizard({
 
   const [activeTab, setActiveTab] = useState<WizardTab>('image');
   const [format, setFormat] = useState<ExportFormat>('full');
-  const [borderStyle, setBorderStyle] = useState<ExportBorderStyle>('classic');
-  const [filter, setFilter] = useState<StyleFilter>('original');
   const [downloading, setDownloading] = useState(false);
   const [saving, setSaving] = useState(false);
   // `capturing` = first-time lazy capture when entering image tab;
@@ -152,7 +107,6 @@ export default function ExportWizard({
   const [capturing, setCapturing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [toast, setToast] = useState('');
-  const [aiStyle, setAiStyle] = useState<AiStyle>('japanese');
 
   const previewRef = useRef<HTMLCanvasElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -208,12 +162,10 @@ export default function ExportWizard({
 
     const canvas = renderExportCanvas(shown, {
       format,
-      borderStyle,
-      filter,
       showWatermark,
       routes,
       showStats: isMapMode,
-    }, applyStyleFilter);
+    });
 
     // Scale down to fit preview area
     const preview = previewRef.current;
@@ -226,7 +178,7 @@ export default function ExportWizard({
 
     const ctx = preview.getContext('2d')!;
     ctx.drawImage(canvas, 0, 0, preview.width, preview.height);
-  }, [shown, format, borderStyle, filter, showWatermark, routes, isMapMode]);
+  }, [shown, format, showWatermark, routes, isMapMode]);
 
   // Download at full resolution (always 2x)
   const handleDownload = useCallback(async () => {
@@ -238,20 +190,17 @@ export default function ExportWizard({
     try {
       const canvas = renderExportCanvas(shown, {
         format,
-        borderStyle,
-        filter,
         showWatermark,
         routes,
         showStats: isMapMode,
-      }, applyStyleFilter);
+      });
 
       const finalUrl = canvas.toDataURL('image/png');
       const link = document.createElement('a');
       const date = new Date().toISOString().slice(0, 10);
       const fmtSuffix = format === 'full' ? '' : `-${format.replace(':', 'x')}`;
-      const filterSuffix = filter === 'original' ? '' : `-${filter}`;
       const viewSuffix = view === '3d' ? '-3d' : '';
-      link.download = `trailpaint-${sanitizeFilename(projectName)}-${date}${viewSuffix}${fmtSuffix}${filterSuffix}.png`;
+      link.download = `trailpaint-${sanitizeFilename(projectName)}-${date}${viewSuffix}${fmtSuffix}.png`;
       link.href = finalUrl;
       link.click();
     } catch (err) {
@@ -260,7 +209,7 @@ export default function ExportWizard({
     } finally {
       setDownloading(false);
     }
-  }, [shown, view, format, borderStyle, filter, showWatermark, routes, projectName, isMapMode]);
+  }, [shown, view, format, showWatermark, routes, projectName, isMapMode]);
 
   const handleCopyShareLink = useCallback(async () => {
     // Call the backend exactly once per click and share the Promise across
@@ -300,17 +249,6 @@ export default function ExportWizard({
       showToast(t('export.preview.shortFailed'));
     }
   }, [project, showToast]);
-
-  const handleCopyAiPrompt = useCallback(async () => {
-    const routeName = routes[0]?.name?.trim() ?? projectName;
-    const text = getAiPrompt(routeName, aiStyle);
-    const ok = await copyToClipboard(text);
-    if (ok) {
-      showToast(t('export.preview.aiCopied'));
-    } else {
-      window.prompt('Copy this prompt:', text);
-    }
-  }, [routes, projectName, aiStyle, showToast]);
 
   // Close on Escape
   useEffect(() => {
@@ -417,22 +355,6 @@ export default function ExportWizard({
               </>
             )}
 
-            <ChipGroup
-              label={t('export.borderStyle')}
-              options={BORDERS}
-              value={borderStyle}
-              onChange={setBorderStyle}
-              labelOf={(b) => BORDER_LABEL[b]()}
-            />
-
-            <ChipGroup
-              label={t('export.preview.filter')}
-              options={FILTERS}
-              value={filter}
-              onChange={setFilter}
-              labelOf={(f) => FILTER_LABEL[f]()}
-            />
-
             {/* Action buttons */}
             <div className="export-preview__actions">
               <button
@@ -442,24 +364,6 @@ export default function ExportWizard({
               >
                 {downloading ? t('export.preview.downloading') : t('export.preview.download')}
               </button>
-              <div className="export-preview__ai-row">
-                <select
-                  className="export-preview__select"
-                  value={aiStyle}
-                  onChange={(e) => setAiStyle(e.target.value as AiStyle)}
-                >
-                  {AI_STYLES.map((s) => (
-                    <option key={s} value={s}>{t(`export.ai.${s}`)}</option>
-                  ))}
-                </select>
-                <button
-                  className="export-preview__btn"
-                  onClick={handleCopyAiPrompt}
-                >
-                  🤖 {t('export.preview.aiPrompt')}
-                </button>
-              </div>
-              <p className="export-preview__ai-hint">{t('export.preview.aiHint')}</p>
             </div>
           </div>
             </>

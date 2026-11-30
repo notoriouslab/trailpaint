@@ -1,8 +1,7 @@
 import { polylineDistance, formatDistance, elevationStats, estimateTime } from './geo';
 import type { Route } from '../models/routes';
 
-export type ExportBorderStyle = 'classic' | 'paper' | 'minimal';
-export type ExportFormat = '1:1' | '9:16' | '4:3' | 'full';
+export type ExportFormat = '1:1' | '9:16' | 'full';
 
 /** roundRect with fallback for Safari < 16 / Chrome < 112 */
 export function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -21,13 +20,11 @@ export function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: numbe
     ctx.closePath();
   }
 }
-export type StyleFilter = 'original' | 'sketch';
-
 /**
  * 兩層匯出底圖：
- * - tilesImg = 地圖 tile + overlay tile（套 style filter 的標的）
- * - overlaysImg = routes / markers / spot cards / photos（透明底，不受 filter 影響）
- * 拆兩層是為了讓「素描」等 filter 只套底圖，圖文匡與照片保留原貌。
+ * - tilesImg = 地圖 tile + overlay tile
+ * - overlaysImg = routes / markers / spot cards / photos（透明底）
+ * 2D 與立體截圖都交出這個形狀；裁切時兩層一起裁，疊圖順序固定為底圖在下。
  */
 /** 2D 截圖是圖片；034 立體截圖直接交出畫布（省掉 PNG 編解碼）。只讀寬高與 drawImage。 */
 export type CaptureLayer = HTMLImageElement | HTMLCanvasElement;
@@ -46,7 +43,7 @@ export function getCropDimensions(
 ): { cropX: number; cropY: number; cropW: number; cropH: number } {
   if (format === 'full') return { cropX: 0, cropY: 0, cropW: imgW, cropH: imgH };
 
-  const ratios: Record<string, number> = { '1:1': 1, '9:16': 9 / 16, '4:3': 4 / 3 };
+  const ratios: Record<string, number> = { '1:1': 1, '9:16': 9 / 16 };
   const targetRatio = ratios[format] ?? 1;
   const currentRatio = imgW / imgH;
 
@@ -63,83 +60,57 @@ export function getCropDimensions(
 
 /* ── Border ── */
 
-export function drawExportBorder(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  style: ExportBorderStyle = 'classic',
-) {
-  if (style === 'classic') {
-    const lw = Math.max(2, Math.round(Math.min(w, h) * 0.005));
-    const p1 = lw * 3;
-    const p2 = p1 + lw * 4;
-    ctx.strokeStyle = 'rgba(80,110,140,0.38)';
-    ctx.lineWidth = lw;
-    ctx.strokeRect(p1, p1, w - p1 * 2, h - p1 * 2);
-    ctx.strokeStyle = 'rgba(80,110,140,0.15)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(p2, p2, w - p2 * 2, h - p2 * 2);
-  } else if (style === 'paper') {
-    const margin = Math.round(Math.min(w, h) * 0.018);
-    const jitter = () => (Math.random() - 0.5) * Math.max(2, Math.min(w, h) * 0.003);
+/** 037 D2: the one export frame, hand-drawn on paper (the other styles were removed). */
+export function drawExportBorder(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const margin = Math.round(Math.min(w, h) * 0.018);
+  const jitter = () => (Math.random() - 0.5) * Math.max(2, Math.min(w, h) * 0.003);
 
-    ctx.save();
+  ctx.save();
 
-    const edgeWidth = Math.round(margin * 0.8);
-    const grad = ctx.createLinearGradient(0, 0, edgeWidth, 0);
-    grad.addColorStop(0, 'rgba(255,248,220,0.55)');
-    grad.addColorStop(1, 'rgba(255,248,220,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, edgeWidth, h);
-    ctx.save();
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-    ctx.fillRect(0, 0, edgeWidth, h);
-    ctx.restore();
-    const gradTop = ctx.createLinearGradient(0, 0, 0, edgeWidth);
-    gradTop.addColorStop(0, 'rgba(255,248,220,0.55)');
-    gradTop.addColorStop(1, 'rgba(255,248,220,0)');
-    ctx.fillStyle = gradTop;
-    ctx.fillRect(0, 0, w, edgeWidth);
-    ctx.save();
-    ctx.translate(0, h);
-    ctx.scale(1, -1);
-    ctx.fillRect(0, 0, w, edgeWidth);
-    ctx.restore();
+  const edgeWidth = Math.round(margin * 0.8);
+  const grad = ctx.createLinearGradient(0, 0, edgeWidth, 0);
+  grad.addColorStop(0, 'rgba(255,248,220,0.55)');
+  grad.addColorStop(1, 'rgba(255,248,220,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, edgeWidth, h);
+  ctx.save();
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.fillRect(0, 0, edgeWidth, h);
+  ctx.restore();
+  const gradTop = ctx.createLinearGradient(0, 0, 0, edgeWidth);
+  gradTop.addColorStop(0, 'rgba(255,248,220,0.55)');
+  gradTop.addColorStop(1, 'rgba(255,248,220,0)');
+  ctx.fillStyle = gradTop;
+  ctx.fillRect(0, 0, w, edgeWidth);
+  ctx.save();
+  ctx.translate(0, h);
+  ctx.scale(1, -1);
+  ctx.fillRect(0, 0, w, edgeWidth);
+  ctx.restore();
 
-    ctx.strokeStyle = 'rgba(160,120,60,0.45)';
-    ctx.lineWidth = Math.max(1.5, Math.min(w, h) * 0.003);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(160,120,60,0.45)';
+  ctx.lineWidth = Math.max(1.5, Math.min(w, h) * 0.003);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  const m = margin;
+  ctx.moveTo(m + jitter(), m + jitter());
+  ctx.lineTo(w - m + jitter(), m + jitter());
+  ctx.lineTo(w - m + jitter(), h - m + jitter());
+  ctx.lineTo(m + jitter(), h - m + jitter());
+  ctx.closePath();
+  ctx.stroke();
+
+  const dotR = Math.max(3, Math.round(Math.min(w, h) * 0.008));
+  ctx.fillStyle = 'rgba(160,120,60,0.55)';
+  for (const [cx, cy] of [[m, m], [w - m, m], [w - m, h - m], [m, h - m]] as [number, number][]) {
     ctx.beginPath();
-    const m = margin;
-    ctx.moveTo(m + jitter(), m + jitter());
-    ctx.lineTo(w - m + jitter(), m + jitter());
-    ctx.lineTo(w - m + jitter(), h - m + jitter());
-    ctx.lineTo(m + jitter(), h - m + jitter());
-    ctx.closePath();
-    ctx.stroke();
-
-    const dotR = Math.max(3, Math.round(Math.min(w, h) * 0.008));
-    ctx.fillStyle = 'rgba(160,120,60,0.55)';
-    for (const [cx, cy] of [[m, m], [w - m, m], [w - m, h - m], [m, h - m]] as [number, number][]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.restore();
-  } else if (style === 'minimal') {
-    const margin = Math.round(Math.min(w, h) * 0.022);
-    const radius = Math.round(Math.min(w, h) * 0.04);
-    ctx.save();
-    ctx.strokeStyle = 'rgba(100,100,100,0.25)';
-    ctx.lineWidth = Math.max(1, Math.round(Math.min(w, h) * 0.002));
-    ctx.beginPath();
-    roundRectPath(ctx, margin, margin, w - margin * 2, h - margin * 2, radius);
-    ctx.stroke();
-    ctx.restore();
+    ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+    ctx.fill();
   }
+
+  ctx.restore();
 }
 
 /* ── Stats Overlay ── */
@@ -259,8 +230,6 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, w: number, h: numbe
 
 export interface RenderOptions {
   format: ExportFormat;
-  borderStyle: ExportBorderStyle;
-  filter: StyleFilter;
   showWatermark: boolean;
   routes: Route[];
   showStats: boolean;
@@ -268,14 +237,9 @@ export interface RenderOptions {
 
 /**
  * Render an export canvas from a captured map with all effects applied.
- * Pipeline: tiles → filter → overlays → border/stats/watermark.
- * Filter 只套 tiles 層，overlays（markers/cards/photos）原貌疊上。
+ * Pipeline: tiles → overlays → border/stats/watermark.
  */
-export function renderExportCanvas(
-  baseImage: CapturedMap,
-  options: RenderOptions,
-  applyFilter: (canvas: HTMLCanvasElement, filter: StyleFilter) => void,
-): HTMLCanvasElement {
+export function renderExportCanvas(baseImage: CapturedMap, options: RenderOptions): HTMLCanvasElement {
   const { tilesImg, overlaysImg } = baseImage;
   const { cropX, cropY, cropW, cropH } = getCropDimensions(
     tilesImg.width,
@@ -286,19 +250,16 @@ export function renderExportCanvas(
   const canvas = document.createElement('canvas');
   canvas.width = cropW;
   canvas.height = cropH;
-  const ctx = canvas.getContext('2d', { willReadFrequently: options.filter !== 'original' })!;
+  const ctx = canvas.getContext('2d')!;
 
-  // 1. Tiles layer（素描/濾鏡作用的對象）
+  // 1. Tiles layer
   ctx.drawImage(tilesImg, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-  if (options.filter !== 'original') {
-    applyFilter(canvas, options.filter);
-  }
 
-  // 2. Overlays layer（markers/cards/photos，原貌疊上）
+  // 2. Overlays layer（markers/cards/photos）
   ctx.drawImage(overlaysImg, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
 
   // 3. Frame overlays (border/stats/watermark) — 疊在最上面
-  drawExportBorder(ctx, cropW, cropH, options.borderStyle);
+  drawExportBorder(ctx, cropW, cropH);
   if (options.showStats) {
     drawStatsOverlay(ctx, cropW, cropH, options.routes);
   }

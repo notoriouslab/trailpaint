@@ -279,3 +279,14 @@ describe('undo history', () => {
     expect(useProjectStore.getState().project.spots.length).toBe(0);
   });
 });
+
+describe('setStartView (037 D6)', () => {
+  beforeEach(resetStore);
+
+  it('sets 3d, then undefined removes the key', () => {
+    useProjectStore.getState().setStartView('3d');
+    expect(useProjectStore.getState().project.startView).toBe('3d');
+    useProjectStore.getState().setStartView(undefined);
+    expect(useProjectStore.getState().project).not.toHaveProperty('startView');
+  });
+});

@@ -53,7 +53,7 @@
     {
       "id": "export-png",
       "name": "Export as PNG Illustration",
-      "description": "Export the trail map as a high-resolution PNG illustration. Multiple aspect ratios (1:1 IG feed, 9:16 Story, 4:3, original), 3 border styles (classic double, paper sketch, minimal thin), 2 style filters (original, sketch), optional stats overlay.",
+      "description": "Export the trail map as a high-resolution PNG illustration. Aspect ratios 1:1 (IG feed), 9:16 (Story) or original, hand-drawn paper frame, optional stats overlay, flat or 3D terrain view.",
       "outputModes": ["image/png"],
       "tags": ["export", "png", "illustration", "instagram", "share"]
     },
@@ -97,10 +97,10 @@
     },
     {
       "id": "ai-prompt",
-      "name": "Generate AI Map-Style Prompts",
-      "description": "Copy TrailPaint-generated prompts in 4 styles (Japanese hand-drawn, Treasure map, Kawaii cartoon, Minimal line art) to feed into external image generation AI (Midjourney, Gemini, ChatGPT image) for pure illustration variants.",
-      "outputModes": ["text/plain"],
-      "tags": ["ai", "prompt", "illustration"]
+      "name": "Generate a Map Story with an AI Prompt",
+      "description": "Copy the prompt template from the Editor's Import dialog, give it to an LLM (ChatGPT, Claude, Gemini) with a topic, and paste the returned .trailpaint.json back; TrailPaint can auto-fetch CC-licensed photos from Wikimedia Commons via each spot's photo_query.",
+      "outputModes": ["application/json"],
+      "tags": ["ai", "prompt", "json", "import"]
     },
     {
       "id": "embed",

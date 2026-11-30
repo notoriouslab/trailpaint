@@ -630,6 +630,18 @@ describe('migrateProject — layout (021)', () => {
   });
 });
 
+describe('migrateProject — startView (037)', () => {
+  it('keeps 3d', () => {
+    expect(migrateProject({ ...validBase, startView: '3d' }).startView).toBe('3d');
+  });
+
+  it('drops anything else', () => {
+    for (const bad of ['flat', '2d', true, 1, null]) {
+      expect(migrateProject({ ...validBase, startView: bad })).not.toHaveProperty('startView');
+    }
+  });
+});
+
 describe('migrateProject — photoMeta maintainer / public-domain-archive (024)', () => {
   const base = { name: 'Test', center: [25.03, 121.54], zoom: 14, routes: [] };
   const withMeta = (pm: Record<string, unknown>) =>

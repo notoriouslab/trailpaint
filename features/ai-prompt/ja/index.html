@@ -31,7 +31,7 @@
       { "@type": "HowToTool", "name": "ChatGPT / Claude / Gemini（任意の LLM）" }
     ],
     "step": [
-      { "@type": "HowToStep", "position": 1, "name": "組み込みプロンプトをコピー", "text": "エクスポートウィザードの『画像ダウンロード』タブで AI スタイル（和風手描き / 宝の地図 / カワイイ / ミニマル線画）を選び、『AI プロンプトをコピー』をクリック。" },
+      { "@type": "HowToStep", "position": 1, "name": "組み込みプロンプトをコピー", "text": "エディターで「インポート」→「🤖 AI でルート JSON を作成」→「プロンプトテンプレートをコピー」をクリック。" },
       { "@type": "HowToStep", "position": 2, "name": "LLM に貼って JSON を生成", "text": "ChatGPT / Claude / Gemini に貼り付け、トピックを入力（例：『富士山一日ハイキング 5 スポット』）。LLM は project-v3 schema に準拠した .trailpaint.json と photo_query フィールドを返します。" },
       { "@type": "HowToStep", "position": 3, "name": "Commons 自動取得でインポート", "text": "エディター → インポート → 『JSON を貼り付け』で『Commons から自動取得』にチェック。TrailPaint が photo_query に基づいて CC ライセンス写真を取得し、帰属情報を記録します。" }
     ]
@@ -109,26 +109,12 @@
 
     <h2>ワークフロー</h2>
     <ol>
-      <li><a href="/app/">エディター</a>を開く → 右下の「エクスポート」ボタン → <strong>画像ダウンロード</strong>タブ</li>
-      <li>「AI プロンプトスタイル」を選択（和風手描き / 宝の地図 / カワイイ / ミニマル線画）</li>
-      <li>「AI プロンプトをコピー」</li>
+      <li><a href="/app/">エディター</a>を開く →「インポート」→「🤖 AI でルート JSON を作成」</li>
+      <li>「プロンプトテンプレートをコピー」をクリック</li>
       <li>ChatGPT / Claude / Gemini に貼り付け、トピックを入力（例：「富士山登山 5 スポット」）</li>
       <li>LLM が <code>.trailpaint.json</code>（<code>photo_query</code> バイリンガル検索フィールド付き）を返します</li>
       <li>エディターの「インポート」→「JSON を貼り付け」で「<strong>Commons から自動取得</strong>」にチェック。TrailPaint が CC 授権写真を取得し、帰属を自動記録。</li>
     </ol>
-
-    <h2>組み込み 4 スタイル</h2>
-    <h3>ハイキング Hiking</h3>
-    <p>山岳スポット重視：三角点・山小屋・水場・危険地形・展望台。ルートに標高起伏の説明あり。アイコンは ⛰️ 🏕️ 💧。</p>
-
-    <h3>宣教 Mission</h3>
-    <p>宣教師の足跡重視：教会・病院・学校・原住民集落・殉教地。各スポットに年号・人物・歴史事件。アイコンは ⛪ 🏥 🏫。</p>
-
-    <h3>歴史 History</h3>
-    <p>歴史遺跡重視：古戦場・考古地・古城門・旧港。各スポットに王朝 / 年代・典拠。アイコンは 🏛️ ⚔️ 📜。</p>
-
-    <h3>観光 Travel</h3>
-    <p>観光体験重視：名所・グルメ・宿・交通ハブ。各スポットに推奨滞在時間と予算。アイコンは 📸 🍜 ☕ 🏨。</p>
 
     <h2>プロンプト例（v3.1 photo_query 付き）</h2>
     <h3>Prompt</h3>

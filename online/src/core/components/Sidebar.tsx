@@ -14,12 +14,15 @@ interface SidebarProps {
   onFlyTo: (latlng: [number, number], zoom?: number) => void;
   onOpenExportWizard: () => void;
   onOpenImportWizard: () => void;
+  /** 037 D5: present only when the project can be shown in 3D. */
+  onOpenDiorama?: () => void;
 }
 
 export default function Sidebar({
   onFlyTo,
   onOpenExportWizard,
   onOpenImportWizard,
+  onOpenDiorama,
 }: SidebarProps) {
   const spots = useProjectStore((s) => s.project.spots);
   const routes = useProjectStore((s) => s.project.routes);
@@ -79,6 +82,12 @@ export default function Sidebar({
         <div className="sidebar__toolbar">
           <button className="sidebar__tool-btn" onClick={onOpenImportWizard}>{t('app.import')}</button>
           <button className="sidebar__tool-btn" onClick={onOpenExportWizard}>{t('app.export')}</button>
+          {onOpenDiorama && (
+            <button className="sidebar__tool-btn" onClick={() => {
+              setSidebarOpen(false);
+              onOpenDiorama();
+            }}>{t('app.diorama')}</button>
+          )}
           {spots.length > 0 && (
             <button className="sidebar__tool-btn sidebar__tool-btn--story" onClick={() => {
               openStoryMode(useProjectStore.getState().project);

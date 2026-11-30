@@ -68,6 +68,8 @@ interface ProjectState {
   setListColumnOpen: (open: boolean) => void;
   setMapView: (center: [number, number], zoom: number) => void;
   setProjectName: (name: string) => void;
+  /** 037 D6: Player opening view; undefined removes the field (= flat). */
+  setStartView: (v: '3d' | undefined) => void;
   clearPendingFlyTo: () => void;
 
   // Background image
@@ -560,6 +562,13 @@ export const useProjectStore = create<ProjectState>()(
 
   setProjectName: (name) =>
     set((s) => ({ project: { ...s.project, name } })),
+
+  setStartView: (v) =>
+    set((s) => {
+      const project = { ...s.project };
+      if (v) project.startView = v; else delete project.startView;
+      return { project };
+    }),
 
   clearPendingFlyTo: () => set({ pendingFlyTo: null }),
 

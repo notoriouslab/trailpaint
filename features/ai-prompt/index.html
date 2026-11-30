@@ -32,7 +32,7 @@
       { "@type": "HowToTool", "name": "ChatGPT / Claude / Gemini 任一 LLM" }
     ],
     "step": [
-      { "@type": "HowToStep", "position": 1, "name": "複製內建提示詞", "text": "在 Editor 匯出精靈的『圖片下載』tab 選 AI 風格（日系手繪 / 藏寶圖 / 卡通 / 極簡線條）→ 複製 AI 提示詞" },
+      { "@type": "HowToStep", "position": 1, "name": "複製內建提示詞", "text": "在 Editor 點『匯入』→『🤖 用 AI 製作路線 JSON』→『複製提示詞模板』" },
       { "@type": "HowToStep", "position": 2, "name": "貼給 LLM 產 JSON", "text": "貼到 ChatGPT / Claude / Gemini，填上主題（例：『阿朗壹古道 5 個景點』）。LLM 回傳符合 project-v3 schema 的 .trailpaint.json 片段，可含 photo_query 欄位。" },
       { "@type": "HowToStep", "position": 3, "name": "匯入 Editor 自動補圖", "text": "在 Editor『匯入』→『貼上 JSON』勾選『自動從 Commons 補圖』，TrailPaint 會依 photo_query 從 Wikimedia Commons 找 CC 授權照片並嵌入，同時記錄作者與授權。" }
     ]
@@ -109,26 +109,12 @@
 
     <h2>使用流程</h2>
     <ol>
-      <li>打開 <a href="/app/">Editor</a> → 右下「匯出」按鈕 → <strong>圖片下載</strong> tab</li>
-      <li>下拉選「AI 提示詞風格」（日系手繪 / 藏寶圖 / 卡通 / 極簡線條四種）</li>
-      <li>點「複製 AI 提示詞」</li>
+      <li>打開 <a href="/app/">Editor</a> →「匯入」→「🤖 用 AI 製作路線 JSON」</li>
+      <li>點「複製提示詞模板」</li>
       <li>貼到 ChatGPT / Claude / Gemini，填進你的主題（例：「阿朗壹古道 5 個景點」）</li>
       <li>LLM 回傳一段 <code>.trailpaint.json</code> 內容（含 <code>photo_query</code> 雙語搜圖欄位）</li>
       <li>在 Editor「匯入」→「貼上 JSON」勾選「<strong>自動從 Commons 補圖</strong>」，TrailPaint 會依 <code>photo_query</code> 找 CC 照片並記錄 attribution</li>
     </ol>
-
-    <h2>四種內建風格</h2>
-    <h3>登山 Hiking</h3>
-    <p>輸出著重山區景點：三角點、山屋、水源、危險地形、展望點。路線帶海拔起伏描述。圖示偏向 ⛰️ 🏕️ 💧。</p>
-
-    <h3>宣教 Mission</h3>
-    <p>輸出著重宣教士足跡：教會、醫館、學校、原住民部落、殉道地。每景點含年份、人物、歷史事件。圖示偏向 ⛪ 🏥 🏫。</p>
-
-    <h3>歷史 History</h3>
-    <p>輸出著重歷史遺跡：古戰場、考古地點、古城門、舊碼頭。每景點含朝代 / 年代、考證參考。圖示偏向 🏛️ ⚔️ 📜。</p>
-
-    <h3>旅遊 Travel</h3>
-    <p>輸出著重觀光體驗：景點、美食、住宿、交通樞紐。每景點含推薦停留時間、預算。圖示偏向 📸 🍜 ☕ 🏨。</p>
 
     <h2>提示詞範例（v3.1 含 photo_query）</h2>
     <h3>Prompt</h3>

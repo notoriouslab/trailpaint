@@ -7,10 +7,12 @@ import { t } from '../../../i18n';
 interface TopBarProps {
   onOpenImportWizard: () => void;
   onOpenExportWizard: () => void;
+  /** 037 D5: present only when the project can be shown in 3D. */
+  onOpenDiorama?: () => void;
 }
 
 /** 017 D4: desktop top action bar — identity left, actions right. */
-export default function TopBar({ onOpenImportWizard, onOpenExportWizard }: TopBarProps) {
+export default function TopBar({ onOpenImportWizard, onOpenExportWizard, onOpenDiorama }: TopBarProps) {
   const projectName = useProjectStore((s) => s.project.name);
   const setProjectName = useProjectStore((s) => s.setProjectName);
   const spotCount = useProjectStore((s) => s.project.spots.length);
@@ -49,6 +51,9 @@ export default function TopBar({ onOpenImportWizard, onOpenExportWizard }: TopBa
 
       <button className="topbar__btn" onClick={onOpenImportWizard}>{t('app.import')}</button>
       <button className="topbar__btn" onClick={onOpenExportWizard}>{t('app.export')}</button>
+      {onOpenDiorama && (
+        <button className="topbar__btn" onClick={onOpenDiorama}>{t('app.diorama')}</button>
+      )}
       {spotCount > 0 && (
         <button
           className="topbar__btn topbar__btn--primary"

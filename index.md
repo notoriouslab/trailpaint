@@ -50,11 +50,8 @@ TrailPaint is a browser-only hand-drawn style trail map maker, designed for hike
 Three tabs for three use cases:
 
 ### Image tab
-- PNG at multiple ratios: 1:1 (IG feed), 9:16 (Story), 4:3, original
-- 3 border styles: Classic double, Paper sketch, Minimal thin
-- 2 style filters: Original, Sketch
+- PNG at multiple ratios: 1:1 (IG feed), 9:16 (Story), original, with a hand-drawn paper frame
 - Share link via Cloudflare Workers + KV short URL (TTL 180 days sliding, Open Graph cover from first photo)
-- AI prompts in 4 styles: Japanese hand-drawn, Treasure map, Kawaii cartoon, Minimal line art
 - Player embed code (`<iframe>` with project data baked in; compilation embed uses lightweight URL ref instead of inline data, v1.4)
 - Electronic postcard (1080×1080 IG square with map + spot card + era stamp, v1.4)
 
@@ -154,7 +151,7 @@ Crowded stories no longer pile their 3D tags on top of each other. 立體視角�
 
 The 3D view can now be saved: the editor's image export has a 3D option, and the player's 3D view makes postcards. 立體視角可以帶走了：編輯器匯出圖片多了「立體」選項，播放器的立體畫面也能做明信片。
 
-- Export → Image → View: 3D. The arrow keys turn and tilt the block, + and − zoom; pick the light and whether place names show. Aspect ratios, frames, filters and the watermark work as before. 匯出 → 圖片 → 視角選「立體」：方向鍵左右轉與調俯角，＋－ 縮放；可選光線與是否顯示地名。比例、邊框、濾鏡、浮水印照常可用。
+- Export → Image → View: 3D. The arrow keys turn and tilt the block, + and − zoom; pick the light and whether place names show. Aspect ratios, the frame and the watermark work as before. 匯出 → 圖片 → 視角選「立體」：方向鍵左右轉與調俯角，＋－ 縮放；可選光線與是否顯示地名。比例、邊框、浮水印照常可用。
 - The 📮 button on the player's 3D view makes a postcard from the angle on screen. 播放器立體畫面的 📮 用當下的角度做明信片。
 - 3D is unavailable when the route covers more than 200 km, the device lacks WebGL2, or the base map is a screenshot; the export window says which. 路線範圍超過 200 km、裝置不支援 WebGL2、或底圖是截圖時無法選立體，匯出視窗會說明原因。
 
@@ -253,7 +250,7 @@ Routes can be hidden individually from the route list; spots bound to a hidden r
 - State: Zustand + zundo (temporal undo/redo)
 - PWA: vite-plugin-pwa + Workbox (active update prompt)
 - Import: exifr (EXIF GPS incl. HEIC), @tmcw/togeojson (KML), custom GeoJSON parser
-- Export: html-to-image + Canvas post-processing + style filters
+- Export: html-to-image + Canvas post-processing
 - Multi-page build: Editor at /app/, Player at /app/player/
 - Story Page: static HTML + vanilla JS (native SEO/OG)
 

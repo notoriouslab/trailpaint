@@ -81,6 +81,7 @@ export interface Project {
   overlay?: OverlaySetting;
   eraMode?: EraMode;         // 019: absent = 'fade'
   layout?: Layout;           // 021: absent = route player
+  startView?: '3d';          // 037: Player opens in 3D when eligible; absent = flat
 }
 
 /**

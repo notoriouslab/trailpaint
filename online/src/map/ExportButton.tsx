@@ -114,8 +114,8 @@ function drawPhotosToCanvas(
  *    onto a separate overlaysCanvas with transparent background
  * 3. Draw spot-card photos onto overlaysCanvas too (bypass iOS foreignObject bug)
  *
- * Returns two images so renderExportCanvas can filter tiles alone while keeping
- * overlays (markers/cards/photos) pristine.
+ * Returns two images (tiles, then overlays) in the shape the 3D capture also
+ * returns, so renderExportCanvas crops and stacks both the same way.
  */
 // iOS Safari canvas size limit (~16M pixels). Exceeding it causes silent blank output.
 const MAX_CANVAS_PIXELS = 16_000_000;

@@ -84,6 +84,10 @@ export function compactProject(project: Project, includePhoto = false): Record<s
   if (project.layout === 'site') {
     out.ly = 's';
   }
+  // 037: only the 3D opening travels; absent = flat
+  if (project.startView === '3d') {
+    out.sv = 1;
+  }
   return out;
 }
 
@@ -173,6 +177,9 @@ export function expandProject(c: Record<string, unknown>): Project {
   }
   if (c.ly === 's') {
     project.layout = 'site';
+  }
+  if (c.sv === 1) {
+    project.startView = '3d';
   }
   return project;
 }

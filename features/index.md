@@ -24,7 +24,7 @@ Language: zh-TW
 
 ## 功能分頁
 
-[📥 匯入 照片 EXIF GPS（JPEG / HEIC）、KML、GeoJSON、GPX、.trailpaint、截圖底圖。最多拖 20 張照片自動建景點。](https://trailpaint.org/features/import/) [📤 匯出 / 分享 PNG 多比例（IG 1:1、限動 9:16、4:3、原比例）、.trailpaint 備份、GeoJSON、KML、Cloudflare 短網址。](https://trailpaint.org/features/export/) [📖 故事地圖 Story Player 地圖變自動導覽：fly-to 動畫、popup、循環、背景音樂、中研院歷史地圖疊加、嵌入碼。](https://trailpaint.org/features/story-mode/) [🤖 AI 提示詞生成地圖 把景點描述丟給 ChatGPT / Claude 產 `.trailpaint.json`，匯入即成地圖。4 種風格提示詞內建。](https://trailpaint.org/features/ai-prompt/) [📱 安裝到主畫面（PWA） iPhone Safari、Android Chrome、桌面 Chrome / Edge 三種安裝步驟。全螢幕 App 體驗、可離線編輯、資料同步在同個瀏覽器。](https://trailpaint.org/features/install/)
+[📥 匯入 照片 EXIF GPS（JPEG / HEIC）、KML、GeoJSON、GPX、.trailpaint、截圖底圖。最多拖 20 張照片自動建景點。](https://trailpaint.org/features/import/) [📤 匯出 / 分享 PNG 多比例（IG 1:1、限動 9:16、原比例）、.trailpaint 備份、GeoJSON、KML、Cloudflare 短網址。](https://trailpaint.org/features/export/) [📖 故事地圖 Story Player 地圖變自動導覽：fly-to 動畫、popup、循環、背景音樂、中研院歷史地圖疊加、嵌入碼。](https://trailpaint.org/features/story-mode/) [🤖 AI 提示詞生成地圖 把景點描述丟給 ChatGPT / Claude 產 `.trailpaint.json`，匯入即成地圖，可自動從 Wikimedia Commons 補照片。](https://trailpaint.org/features/ai-prompt/) [📱 安裝到主畫面（PWA） iPhone Safari、Android Chrome、桌面 Chrome / Edge 三種安裝步驟。全螢幕 App 體驗、可離線編輯、資料同步在同個瀏覽器。](https://trailpaint.org/features/install/)
 
 ## 快速對照
 
@@ -35,8 +35,7 @@ Language: zh-TW
 - **手繪地形與立體視角** — 底圖可疊一層手繪山影與等高線；故事播放器可切換「立體」，把路線放上可旋轉的地形方塊，林地自動長樹，畫出道路、河流、水岸與建築方塊，景點立起細竿，竿頂標籤並排顯示編號與編輯器選的圖示，並標出地名、山峰名稱與高程、鐵道與捷運，可切換白天、清晨薄霧、黃昏三種光線；播放時鏡頭跟著景點走
 - **16 張歷史地圖疊加** — 中研院臺灣百年歷史地圖 8 個年代（1897 至 1993）、中國七朝（西漢至清）、羅馬帝國 AD 200
 - **海拔剖面** — 從 GPX 軌跡或手動查詢 open-elevation 繪製
-- **多比例 PNG 匯出** — 1:1 IG feed、9:16 限動、4:3 列印、原比例
-- **3 種邊框 + 2 種濾鏡** — 經典雙邊、紙張素描、最小細邊 × 原始、極簡線條
+- **多比例 PNG 匯出** — 1:1 IG feed、9:16 限動、原比例，紙感手繪邊框
 - **多語** — 繁中、英、日自動偵測或 `?lang=` 強制
 
 [立即試用 Editor](https://trailpaint.org/app/)

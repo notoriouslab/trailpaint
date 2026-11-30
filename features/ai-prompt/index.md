@@ -19,30 +19,11 @@ Language: zh-TW
 
 ## 使用流程
 
-1. 打開 [Editor](https://trailpaint.org/app/) → 右下「匯出」按鈕 → **圖片下載** tab
-2. 下拉選「AI 提示詞風格」（日系手繪 / 藏寶圖 / 卡通 / 極簡線條四種）
-3. 點「複製 AI 提示詞」
-4. 貼到 ChatGPT / Claude / Gemini，填進你的主題（例：「阿朗壹古道 5 個景點」）
-5. LLM 回傳一段 `.trailpaint.json` 內容（含 `photo_query` 雙語搜圖欄位）
-6. 在 Editor「匯入」→「貼上 JSON」勾選「**自動從 Commons 補圖**」，TrailPaint 會依 `photo_query` 找 CC 照片並記錄 attribution
-
-## 四種內建風格
-
-### 登山 Hiking
-
-輸出著重山區景點：三角點、山屋、水源、危險地形、展望點。路線帶海拔起伏描述。圖示偏向 ⛰️ 🏕️ 💧。
-
-### 宣教 Mission
-
-輸出著重宣教士足跡：教會、醫館、學校、原住民部落、殉道地。每景點含年份、人物、歷史事件。圖示偏向 ⛪ 🏥 🏫。
-
-### 歷史 History
-
-輸出著重歷史遺跡：古戰場、考古地點、古城門、舊碼頭。每景點含朝代 / 年代、考證參考。圖示偏向 🏛️ ⚔️ 📜。
-
-### 旅遊 Travel
-
-輸出著重觀光體驗：景點、美食、住宿、交通樞紐。每景點含推薦停留時間、預算。圖示偏向 📸 🍜 ☕ 🏨。
+1. 打開 [Editor](https://trailpaint.org/app/) →「匯入」→「🤖 用 AI 製作路線 JSON」
+2. 點「複製提示詞模板」
+3. 貼到 ChatGPT / Claude / Gemini，填進你的主題（例：「阿朗壹古道 5 個景點」）
+4. LLM 回傳一段 `.trailpaint.json` 內容（含 `photo_query` 雙語搜圖欄位）
+5. 在 Editor「匯入」→「貼上 JSON」勾選「**自動從 Commons 補圖**」，TrailPaint 會依 `photo_query` 找 CC 照片並記錄 attribution
 
 ## 提示詞範例（v3.1 含 photo_query）
 

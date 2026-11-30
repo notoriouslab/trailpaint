@@ -31,7 +31,7 @@
       { "@type": "HowToTool", "name": "ChatGPT / Claude / Gemini (any LLM)" }
     ],
     "step": [
-      { "@type": "HowToStep", "position": 1, "name": "Copy the built-in prompt", "text": "In the Export Wizard's Image Download tab, pick an AI style (Japanese hand-drawn / Treasure Map / Kawaii / Minimal Line) and hit Copy AI Prompt." },
+      { "@type": "HowToStep", "position": 1, "name": "Copy the built-in prompt", "text": "In the Editor, click 'Import' → '🤖 Create trail JSON with AI' → 'Copy prompt template'." },
       { "@type": "HowToStep", "position": 2, "name": "Paste to an LLM for JSON", "text": "Paste into ChatGPT / Claude / Gemini with your topic (e.g. 'Appalachian Trail 5-stop sampler'). The LLM returns a .trailpaint.json snippet conforming to project-v3 schema, with optional photo_query fields." },
       { "@type": "HowToStep", "position": 3, "name": "Import with auto photo fetch", "text": "In Editor → Import → Paste JSON, enable 'Auto-fetch from Commons'. TrailPaint queries Wikimedia Commons via photo_query, embeds CC-licensed photos, and records attribution." }
     ]
@@ -109,26 +109,12 @@
 
     <h2>Workflow</h2>
     <ol>
-      <li>Open the <a href="/app/">Editor</a> → "Export" button (bottom-right) → <strong>Image Download</strong> tab</li>
-      <li>Pick an AI style from the dropdown (Japanese Hand-drawn / Treasure Map / Kawaii / Minimal Line)</li>
-      <li>Click "Copy AI Prompt"</li>
+      <li>Open the <a href="/app/">Editor</a> → "Import" → "🤖 Create trail JSON with AI"</li>
+      <li>Click "Copy prompt template"</li>
       <li>Paste into ChatGPT / Claude / Gemini with your topic (e.g. "5 stops along the Pacific Crest Trail")</li>
       <li>The LLM returns a <code>.trailpaint.json</code> snippet (with <code>photo_query</code> bilingual search fields)</li>
       <li>In the Editor → Import → "Paste JSON", check "<strong>Auto-fetch from Commons</strong>". TrailPaint pulls CC-licensed photos and records attribution automatically.</li>
     </ol>
-
-    <h2>Four built-in prompt styles</h2>
-    <h3>Hiking</h3>
-    <p>Emphasizes mountain spots: summits, huts, water sources, hazards, viewpoints. Routes include elevation notes. Icon bias: ⛰️ 🏕️ 💧.</p>
-
-    <h3>Mission</h3>
-    <p>Emphasizes missionary footsteps: churches, hospitals, schools, indigenous villages, martyr sites. Each spot carries year / person / historical event. Icon bias: ⛪ 🏥 🏫.</p>
-
-    <h3>History</h3>
-    <p>Emphasizes historical sites: battlefields, archaeological sites, old city gates, old harbors. Each spot carries dynasty / date and citation. Icon bias: 🏛️ ⚔️ 📜.</p>
-
-    <h3>Travel</h3>
-    <p>Emphasizes tourism: attractions, food, lodging, transit hubs. Each spot carries recommended dwell time and budget. Icon bias: 📸 🍜 ☕ 🏨.</p>
 
     <h2>Prompt example (v3.1 with photo_query)</h2>
     <h3>Prompt</h3>

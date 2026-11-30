@@ -283,27 +283,6 @@
   background: #92400e;
 }
 
-.export-preview__ai-row {
-  display: flex;
-  gap: 6px;
-}
-
-.export-preview__ai-row .export-preview__select {
-  flex: 1;
-}
-
-.export-preview__ai-row .export-preview__btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.export-preview__ai-hint {
-  margin: -4px 0 0;
-  font-size: 11px;
-  line-height: 1.5;
-  color: #a08060;
-}
-
 /* Toast */
 .export-preview__toast {
   position: absolute;

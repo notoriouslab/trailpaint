@@ -1,6 +1,6 @@
 # 匯出 Export
 
-> TrailPaint 匯出功能 reference：PNG 多比例插畫（IG / 限動 / 4:3 / 原比例）、.trailpaint 備份、GeoJSON / KML 互通、Cloudflare 短網址分享、Player 嵌入碼。
+> TrailPaint 匯出功能 reference：PNG 多比例插畫（IG / 限動 / 原比例）、.trailpaint 備份、GeoJSON / KML 互通、Cloudflare 短網址分享、Player 嵌入碼。
 
 URL: https://trailpaint.org/features/export/
 Parent: https://trailpaint.org/features/
@@ -19,18 +19,10 @@ Language: zh-TW
 - **原比例**：跟目前地圖視窗比例一致
 - **1:1（IG feed）**：Instagram 方形貼文
 - **9:16（限動）**：Instagram / Facebook Story、TikTok
-- **4:3**：列印或簡報常用比例
 
-### 邊框風格
+### 邊框
 
-- **經典雙邊**：外粗內細雙層
-- **紙張素描**：粗筆手繪邊
-- **最小細邊**：單一細邊
-
-### 濾鏡
-
-- **原始**：地圖底圖照常
-- **極簡線條**：CSS filter 把底圖變成鉛筆線條風，景點卡與路線保持原色
+固定為紙感手繪邊框：淡米色紙邊、微微抖動的手繪框線與四角圓點。
 
 ### 選用項目
 
@@ -39,7 +31,7 @@ Language: zh-TW
 
 ### 立體視角
 
-「視角」選「立體」，把路線放上手繪地形再匯出（與播放器的立體視角相同）。方向鍵改成左右轉 30°、調整俯角，＋－ 拉近拉遠；另可選光線（白天、清晨薄霧、黃昏）與是否顯示地名、山峰。比例、邊框、濾鏡、浮水印都照常可用。路線範圍太大、裝置不支援 WebGL2、或用截圖當底圖時無法選立體，選項下方會說明原因。
+「視角」選「立體」，把路線放上手繪地形再匯出（與播放器的立體視角相同）。方向鍵改成左右轉 30°、調整俯角，＋－ 拉近拉遠；另可選光線（白天、清晨薄霧、黃昏）與是否顯示地名、山峰。比例、邊框、浮水印都照常可用。路線範圍太大、裝置不支援 WebGL2、或用截圖當底圖時無法選立體，選項下方會說明原因。
 
 ![匯出視窗選立體：九份金瓜石的手繪地形與景點標籤](https://trailpaint.org/examples/export-wizard-3d.jpg)
 

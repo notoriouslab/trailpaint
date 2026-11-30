@@ -56,7 +56,7 @@ const SKILLS: WebMCPTool[] = [
   {
     name: 'export-png-guide',
     description:
-      'Describes PNG export options: aspect ratios 1:1 (IG feed), 9:16 (Story), 4:3, or original. Three border styles (classic, paper, minimal). Two filters (original, sketch). Optional stats overlay. Available in the Editor Export dialog Image tab.',
+      'Describes PNG export options: aspect ratios 1:1 (IG feed), 9:16 (Story), or original, with a hand-drawn paper frame. Optional stats overlay. View can be flat or 3D terrain (with light and label choices). Available in the Editor Export dialog Image tab.',
   },
   {
     name: 'export-interop-formats-guide',

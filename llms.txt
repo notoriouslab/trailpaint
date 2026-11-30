@@ -28,11 +28,8 @@ TrailPaint（路小繪）是一個純瀏覽器端的**手繪風路線地圖工�
 所有輸出收進單一「匯出」對話框，三個 tab：
 
 ### 🖼️ 圖片 tab
-- PNG 多比例（1:1 IG feed / 9:16 Story / 4:3 / 原始）
-- 3 種邊框（經典雙框、紙感手繪、極簡細框）
-- 2 種風格濾鏡（原始、極簡線條）
+- PNG 多比例（1:1 IG feed / 9:16 Story / 原始），紙感手繪邊框
 - 即時預覽 + 構圖微調（pan / zoom）
-- AI 提示詞 4 種風格（日系手繪、藏寶圖、療癒卡通、極簡線條），複製貼到 Midjourney / Gemini / ChatGPT 圖像生成
 
 ### 💾 備份 tab
 - .trailpaint 完整專案檔（保留所有景點、路線、照片）
@@ -151,7 +148,7 @@ TrailPaint（路小繪）是一個純瀏覽器端的**手繪風路線地圖工�
 - 狀態：Zustand + zundo（temporal undo/redo）
 - PWA：vite-plugin-pwa + Workbox
 - 匯入：exifr（EXIF GPS，含 HEIC）+ @tmcw/togeojson（KML）+ 自建 GeoJSON parser
-- 匯出：html-to-image + Canvas 後處理 + 風格濾鏡
+- 匯出：html-to-image + Canvas 後處理
 - i18n：自建 t() + runtime locale 偵測
 - 多 entry 打包：Editor `/app/` + Player `/app/player/`
 - 授權：GPL-3.0 License

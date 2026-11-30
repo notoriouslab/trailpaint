@@ -320,6 +320,8 @@ export function migrateProject(data: Record<string, unknown>): Project {
   const eraMode = data.eraMode === 'fade' || data.eraMode === 'cumulative' ? data.eraMode : undefined;
   // Validate optional layout (021) — whitelist, same as eraMode
   const layout = data.layout === 'site' ? 'site' : undefined;
+  // Validate optional startView (037) — whitelist, same as layout
+  const startView = data.startView === '3d' ? '3d' : undefined;
   // Explicit optional-field handling: ...p spread would carry raw input values through
   // even when validation rejects them. Delete = input overridden by sanitized result.
   const result: Project = { ...p, version: 5, routes };
@@ -328,5 +330,6 @@ export function migrateProject(data: Record<string, unknown>): Project {
   if (music) result.music = music; else delete result.music;
   if (eraMode) result.eraMode = eraMode; else delete result.eraMode;
   if (layout) result.layout = layout; else delete result.layout;
+  if (startView) result.startView = startView; else delete result.startView;
   return result;
 }

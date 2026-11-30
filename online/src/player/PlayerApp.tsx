@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState, useRef } from 'react';
+import { useEffect, useCallback, useMemo, useState, useRef } from 'react';
 import { isValidSrc } from './isValidSrc';
 import { parseDeepLink, resolveFocus, shareBase } from './deepLink';
 import { usePlayerStore } from './usePlayerStore';
@@ -12,6 +12,8 @@ import SpotListPanel from './SpotListPanel';
 import PlaybackControl from './PlaybackControl';
 import DioramaToggle from './DioramaToggle';
 import DioramaSlot from './DioramaSlot';
+import { isDioramaEligible } from '../diorama/extent';
+import { hasWebGL2 } from '../diorama/webgl';
 
 /** Compilation id format: kebab-case alphanumerics, prevents path injection. */
 function isValidCompilationId(id: string): boolean {
@@ -30,13 +32,25 @@ export default function PlayerApp() {
   const loadSeq = usePlayerStore((s) => s.loadSeq);
   // 029 D6: the 3D view is session state for the story loaded at this loadSeq;
   // loading another story returns to 2D without an effect.
+  // 037 D7: a story with startView '3d' opens in 3D instead, until the user
+  // picks flat for this load (flatSeq); worked out at render, so the 2D map
+  // is never built first.
   const [dioramaSeq, setDioramaSeq] = useState<number | null>(null);
-  const diorama = dioramaSeq === loadSeq;
-  const exitDiorama = useCallback(() => setDioramaSeq(null), []);
+  const [flatSeq, setFlatSeq] = useState<number | null>(null);
+  const exitDiorama = useCallback(() => {
+    setDioramaSeq(null);
+    setFlatSeq(loadSeq);
+  }, [loadSeq]);
 
   // URL params
   const [params] = useState(() => new URLSearchParams(window.location.search));
   const isEmbed = params.get('embed') === '1';
+  // 037 D7: embeds always open flat
+  const wantsStart3d = useMemo(
+    () => !isEmbed && project?.startView === '3d' && isDioramaEligible(project, hasWebGL2()),
+    [isEmbed, project],
+  );
+  const diorama = dioramaSeq === loadSeq || (wantsStart3d && flatSeq !== loadSeq);
   // 027: ?spot= / ?year= open the story on one spot at one year (no autoplay).
   const [deepLink] = useState(() => parseDeepLink(params));
   // Only ?src= loads apply a deep link, so only they skip autoplay for one.
@@ -345,7 +359,7 @@ export default function PlayerApp() {
           <DioramaToggle
             project={project}
             active={diorama}
-            onToggle={() => setDioramaSeq(diorama ? null : loadSeq)}
+            onToggle={() => (diorama ? exitDiorama() : setDioramaSeq(loadSeq))}
           />
         </div>
       </div>

@@ -19,30 +19,11 @@ Hand a topic to an LLM, get a `.trailpaint.json` file, import it to render a han
 
 ## Workflow
 
-1. Open the [Editor](https://trailpaint.org/app/) → "Export" button (bottom-right) → **Image Download** tab
-2. Pick an AI style from the dropdown (Japanese Hand-drawn / Treasure Map / Kawaii / Minimal Line)
-3. Click "Copy AI Prompt"
-4. Paste into ChatGPT / Claude / Gemini with your topic (e.g. "5 stops along the Pacific Crest Trail")
-5. The LLM returns a `.trailpaint.json` snippet (with `photo_query` bilingual search fields)
-6. In the Editor → Import → "Paste JSON", check "**Auto-fetch from Commons**". TrailPaint pulls CC-licensed photos and records attribution automatically.
-
-## Four built-in prompt styles
-
-### Hiking
-
-Emphasizes mountain spots: summits, huts, water sources, hazards, viewpoints. Routes include elevation notes. Icon bias: ⛰️ 🏕️ 💧.
-
-### Mission
-
-Emphasizes missionary footsteps: churches, hospitals, schools, indigenous villages, martyr sites. Each spot carries year / person / historical event. Icon bias: ⛪ 🏥 🏫.
-
-### History
-
-Emphasizes historical sites: battlefields, archaeological sites, old city gates, old harbors. Each spot carries dynasty / date and citation. Icon bias: 🏛️ ⚔️ 📜.
-
-### Travel
-
-Emphasizes tourism: attractions, food, lodging, transit hubs. Each spot carries recommended dwell time and budget. Icon bias: 📸 🍜 ☕ 🏨.
+1. Open the [Editor](https://trailpaint.org/app/) → "Import" → "🤖 Create trail JSON with AI"
+2. Click "Copy prompt template"
+3. Paste into ChatGPT / Claude / Gemini with your topic (e.g. "5 stops along the Pacific Crest Trail")
+4. The LLM returns a `.trailpaint.json` snippet (with `photo_query` bilingual search fields)
+5. In the Editor → Import → "Paste JSON", check "**Auto-fetch from Commons**". TrailPaint pulls CC-licensed photos and records attribution automatically.
 
 ## Prompt example (v3.1 with photo_query)
 

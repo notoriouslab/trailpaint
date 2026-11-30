@@ -199,6 +199,20 @@ describe('compactProject / expandProject — layout (021)', () => {
   });
 });
 
+describe('compactProject / expandProject — startView (037)', () => {
+  it('round-trips 3d via sv key', () => {
+    const compact = compactProject({ ...mkProject([{ ...baseSpot }]), startView: '3d' });
+    expect(compact.sv).toBe(1);
+    expect(expandProject(compact).startView).toBe('3d');
+  });
+
+  it('absent writes no sv key and expands to no startView', () => {
+    const compact = compactProject(mkProject([{ ...baseSpot }]));
+    expect(compact).not.toHaveProperty('sv');
+    expect(expandProject(compact)).not.toHaveProperty('startView');
+  });
+});
+
 describe('compactProject / expandProject — photoMeta sources (024)', () => {
   const maintainer: PhotoMeta = {
     source: 'maintainer', license: 'CC BY 4.0', author: 'Jacob Mei', authorUrl: null, sourceUrl: null,
