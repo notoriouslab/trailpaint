@@ -8,14 +8,13 @@
  * Excluded from captureMap exports via .postcard-button / .postcard-modal classes.
  */
 
-import { useState, useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { t, currentLocale } from '../i18n';
-import { captureMap, sanitizeFilename } from '../map/ExportButton';
-import { renderPostcard } from '../core/utils/postcardRenderer';
-import type { StampLocale } from '../core/utils/postcardStamp';
+import { t } from '../i18n';
+import { captureMap } from '../map/ExportButton';
 import { getOverlayZoomCap, OVERLAYS } from '../map/overlays';
+import PostcardModal from './PostcardModal';
+import { usePostcardFlow } from './usePostcardFlow';
 import { usePlayerStore } from './usePlayerStore';
 import type { Spot } from '../core/models/types';
 
@@ -88,129 +87,78 @@ function isSpotInOverlayBounds(
       && spotLatLng[1] >= w && spotLatLng[1] <= e;
 }
 
-type RenderState =
-  | { kind: 'idle' }
-  | { kind: 'rendering' }
-  | { kind: 'ready'; url: string; blob: Blob; filename: string }
-  | { kind: 'error'; msg: string };
-
-function resolveLocale(): StampLocale {
-  if (currentLocale === 'en') return 'en';
-  if (currentLocale === 'ja') return 'ja';
-  return 'zh-TW';
-}
-
 export default function PostcardButton({ currentYear, overlayId, fallbackSpot, keepView }: PostcardButtonProps) {
   const map = useMap();
   const project = usePlayerStore((s) => s.project);
   const activeIndex = usePlayerStore((s) => s.activeSpotIndex);
-  const [state, setState] = useState<RenderState>({ kind: 'idle' });
-
-  // Revoke object URL on unmount or when state transitions away from `ready`
-  useEffect(() => {
-    if (state.kind === 'ready') {
-      return () => URL.revokeObjectURL(state.url);
-    }
-  }, [state]);
+  const { state, run, close } = usePostcardFlow();
 
   if (!project) return null;
 
   const handleClick = async () => {
     if (state.kind === 'rendering') return;
-    setState({ kind: 'rendering' });
 
     const oldCenter = map.getCenter();
     const oldZoom = map.getZoom();
     let zoomChanged = false;
     let dimmedOverlay: { layer: L.TileLayer; origOpacity: number } | null = null;
+    const spot =
+      activeIndex !== null && activeIndex >= 0 && activeIndex < project.spots.length
+        ? project.spots[activeIndex]
+        : fallbackSpot ?? project.spots[0];
 
-    try {
-      const spot =
-        activeIndex !== null && activeIndex >= 0 && activeIndex < project.spots.length
-          ? project.spots[activeIndex]
-          : fallbackSpot ?? project.spots[0];
+    await run({
+      project,
+      spot,
+      year: currentYear,
+      capture: async () => {
+        // Zoom out + recenter on the spot so the postcard reads as a geographic
+        // tableau, not a 13-zoom close-up that upscales tiles into mush.
+        // Pick zoom adaptively: low-res overlays (CCTS / DARE cap 10) → 10,
+        // hi-res overlays (Taiwan jm series cap 14) → 12.
+        let target = pickPostcardZoom(overlayId);
+        target = Math.max(target, POSTCARD_MIN_ZOOM);
+        target = Math.min(target, oldZoom);
 
-      // Zoom out + recenter on the spot so the postcard reads as a geographic
-      // tableau, not a 13-zoom close-up that upscales tiles into mush.
-      // Pick zoom adaptively: low-res overlays (CCTS / DARE cap 10) → 10,
-      // hi-res overlays (Taiwan jm series cap 14) → 12.
-      let target = pickPostcardZoom(overlayId);
-      target = Math.max(target, POSTCARD_MIN_ZOOM);
-      target = Math.min(target, oldZoom);
-
-      // Fallback: spot lives outside the active overlay's geographic bounds
-      // (e.g. a Taiwan-overlay user navigates to a London story) → dim the
-      // overlay so the postcard shows the modern basemap instead of a
-      // disconnected tile blob. Using setOpacity directly bypasses
-      // useOverlayLayer's cross-fade animation; the modal backdrop hides the
-      // flicker from the user.
-      if (spot && !isSpotInOverlayBounds(spot.latlng, overlayId)) {
-        const overlayLayer = findOverlayTileLayer(map);
-        if (overlayLayer) {
-          const origOpacity = overlayLayer.options.opacity ?? 1;
-          overlayLayer.setOpacity(0);
-          dimmedOverlay = { layer: overlayLayer, origOpacity };
+        // Fallback: spot lives outside the active overlay's geographic bounds
+        // (e.g. a Taiwan-overlay user navigates to a London story) → dim the
+        // overlay so the postcard shows the modern basemap instead of a
+        // disconnected tile blob. Using setOpacity directly bypasses
+        // useOverlayLayer's cross-fade animation; the modal backdrop hides the
+        // flicker from the user.
+        if (spot && !isSpotInOverlayBounds(spot.latlng, overlayId)) {
+          const overlayLayer = findOverlayTileLayer(map);
+          if (overlayLayer) {
+            const origOpacity = overlayLayer.options.opacity ?? 1;
+            overlayLayer.setOpacity(0);
+            dimmedOverlay = { layer: overlayLayer, origOpacity };
+          }
         }
-      }
 
-      // Close popups + recenter (without animation so capture is instant).
-      map.closePopup();
-      if (spot && !keepView && (target !== oldZoom || spot.latlng[0] !== oldCenter.lat || spot.latlng[1] !== oldCenter.lng)) {
-        map.setView(spot.latlng, target, { animate: false });
-        zoomChanged = true;
-      }
-      // Always wait — even when zoom didn't change, dimmed-overlay /
-      // popup-close + tile rerender needs a beat to settle.
-      await new Promise((r) => setTimeout(r, POSTCARD_TILE_LOAD_MS));
-
-      const captured = await captureMap(2);
-      const blob = await renderPostcard({
-        capturedMap: captured,
-        stamp: { year: currentYear },
-        spot: spot
-          ? {
-              title: spot.title,
-              photo: spot.photo,
-              desc: spot.desc,
-              scriptureRef: spot.scripture_refs?.[0],
-            }
-          : undefined,
-        projectName: project.name,
-        locale: resolveLocale(),
-      });
-      const url = URL.createObjectURL(blob);
-      const yearLabel = currentYear < 0 ? `BC${-currentYear}` : `AD${currentYear}`;
-      const filename = `trailpaint-postcard-${sanitizeFilename(spot?.title ?? project.name)}-${yearLabel}.png`;
-      setState({ kind: 'ready', url, blob, filename });
-    } catch (e) {
-      console.error('Postcard render failed:', e);
-      setState({ kind: 'error', msg: t('postcard.error') });
-    } finally {
-      // Always restore the user's view + overlay opacity, even on error / abort
-      if (zoomChanged) {
-        map.setView(oldCenter, oldZoom, { animate: false });
-      }
-      // Race-safe: user might have switched overlay while the postcard was
-      // rendering — useOverlayLayer would have disposed the captured layer.
-      // map.hasLayer() guards against setOpacity on a stale reference.
-      if (dimmedOverlay && map.hasLayer(dimmedOverlay.layer)) {
-        dimmedOverlay.layer.setOpacity(dimmedOverlay.origOpacity);
-      }
-    }
-  };
-
-  const handleDownload = () => {
-    if (state.kind !== 'ready') return;
-    const a = document.createElement('a');
-    a.href = state.url;
-    a.download = state.filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
-
-  const handleClose = () => {
-    setState({ kind: 'idle' });
+        // Close popups + recenter (without animation so capture is instant).
+        map.closePopup();
+        if (spot && !keepView && (target !== oldZoom || spot.latlng[0] !== oldCenter.lat || spot.latlng[1] !== oldCenter.lng)) {
+          map.setView(spot.latlng, target, { animate: false });
+          zoomChanged = true;
+        }
+        // Always wait — even when zoom didn't change, dimmed-overlay /
+        // popup-close + tile rerender needs a beat to settle.
+        await new Promise((r) => setTimeout(r, POSTCARD_TILE_LOAD_MS));
+        return captureMap(2);
+      },
+      restore: () => {
+        // Always restore the user's view + overlay opacity, even on error / abort
+        if (zoomChanged) {
+          map.setView(oldCenter, oldZoom, { animate: false });
+        }
+        // Race-safe: user might have switched overlay while the postcard was
+        // rendering — useOverlayLayer would have disposed the captured layer.
+        // map.hasLayer() guards against setOpacity on a stale reference.
+        if (dimmedOverlay && map.hasLayer(dimmedOverlay.layer)) {
+          dimmedOverlay.layer.setOpacity(dimmedOverlay.origOpacity);
+        }
+      },
+    });
   };
 
   return (
@@ -225,60 +173,7 @@ export default function PostcardButton({ currentYear, overlayId, fallbackSpot, k
       >
         📮
       </button>
-
-      {(state.kind === 'ready' || state.kind === 'rendering' || state.kind === 'error') && (
-        <div
-          className="postcard-modal-backdrop"
-          onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('postcard.preview.title')}
-        >
-          <div className="postcard-modal">
-            {state.kind === 'rendering' && (
-              <div className="postcard-modal__spinner">{t('postcard.rendering')}</div>
-            )}
-            {state.kind === 'error' && (
-              <div className="postcard-modal__error">{state.msg}</div>
-            )}
-            {state.kind === 'ready' && (
-              <>
-                <img
-                  className="postcard-modal__preview"
-                  src={state.url}
-                  alt={t('postcard.preview.title')}
-                />
-                <div className="postcard-modal__actions">
-                  <button
-                    type="button"
-                    className="postcard-modal__btn postcard-modal__btn--primary"
-                    onClick={handleDownload}
-                  >
-                    {t('postcard.download')}
-                  </button>
-                  <button
-                    type="button"
-                    className="postcard-modal__btn"
-                    onClick={handleClose}
-                  >
-                    {t('postcard.close')}
-                  </button>
-                </div>
-              </>
-            )}
-            {(state.kind === 'rendering' || state.kind === 'error') && (
-              <button
-                type="button"
-                className="postcard-modal__btn"
-                onClick={handleClose}
-                style={{ marginTop: 16 }}
-              >
-                {t('postcard.close')}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <PostcardModal state={state} onClose={close} />
     </>
   );
 }

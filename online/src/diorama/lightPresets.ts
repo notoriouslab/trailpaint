@@ -45,6 +45,18 @@ export function lightUniforms(id: LightId): LightUniforms {
   };
 }
 
+/** 034 D3: the paper behind the block (centre, edge), shared by the view and the captured image. */
+export const LIGHT_BACKDROP: Record<LightId, [string, string]> = {
+  day: ['#f7f0e0', '#e9dfc8'],
+  morning: ['#f3f5f1', '#dfe4dc'],
+  dusk: ['#f8e6cc', '#e6c49e'],
+};
+
+export function backdropCss(id: LightId): string {
+  const [inner, outer] = LIGHT_BACKDROP[id];
+  return `radial-gradient(ellipse at 50% 40%, ${inner} 0%, ${outer} 100%)`;
+}
+
 export function nextLight(id: LightId): LightId {
   return LIGHT_ORDER[(LIGHT_ORDER.indexOf(id) + 1) % LIGHT_ORDER.length];
 }

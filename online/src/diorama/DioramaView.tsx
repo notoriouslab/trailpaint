@@ -5,18 +5,10 @@
  * state in, so the same view can later serve export or the Editor (D6).
  * Draws on change, and frame by frame only while a camera tween runs (030 D5).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EraMode, Project, Spot } from '../core/models/types';
-import { eraOpacity, eraVisible } from '../map/eraFade';
-import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
-import { PROTOMAPS_KEY, PROTOMAPS_LANG } from '../map/basemaps';
-import { makeFetchPixels } from '../map/terrain/computeTile';
-import { TILE_SIZE } from '../core/terrain/elevationSource';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { EraMode, Project } from '../core/models/types';
 import { t } from '../i18n';
 import SpotCardContent from '../player/SpotCardContent';
-import { toBlockUV } from './extent';
-import { densifyRoute, scenePoint } from './dem';
-import { orthoViewMatrix, project as projectPoint, type BlockFrame } from './camera';
 import { DEFAULT_CAMERA, panBy, rotate, zoomBy, type CameraState } from './cameraControl';
 import {
   easeInOutCubic,
@@ -28,18 +20,21 @@ import {
   INTRO_YAW_DELTA,
   tweenCamera,
 } from './cameraTween';
-import { buildTerrainMesh, meshAux } from './mesh';
-import { loadScene, MASK_SIZE, type Scene } from './loadScene';
-import { TerrainProgram } from './gl/terrainProgram';
-import { RouteProgram, type RoutePath } from './gl/routeProgram';
-import { TreeProgram } from './gl/treeProgram';
-import { BuildingProgram } from './gl/buildingProgram';
-import { MarkerProgram, type MarkerInstance } from './gl/markerProgram';
+import type { Scene } from './loadScene';
 import { getIcon } from '../core/icons';
-import type { SceneLight } from './gl/light';
-import { lightUniforms, nextLight, readLightPref, writeLightPref, type LightId } from './lightPresets';
+import { backdropCss, nextLight, readLightPref, writeLightPref, type LightId } from './lightPresets';
 import { readLabelPref, writeLabelPref } from './labelPref';
-import { overlaps, type Rect } from './labels';
+import {
+  blockFrame,
+  createSceneRenderer,
+  markersOf,
+  placeOverlay,
+  scenePins,
+  TAG_SIZE,
+} from './sceneRenderer';
+import { loadDioramaScene } from './sceneSource';
+import { createCapturer } from './capture';
+import type { CapturedMap } from '../core/utils/exportRenderer';
 import './diorama.css';
 
 export interface DioramaProps {
@@ -48,6 +43,13 @@ export interface DioramaProps {
   eraMode: EraMode;
   activeIndex: number | null;
   onSelect(index: number): void;
+  /**
+   * 034 D5: once the scene is ready, a function that draws the current view
+   * again off screen at the given CSS size (postcard); null when it goes away.
+   */
+  onCaptureReady?(capture: ((cssW: number, cssH: number) => Promise<CapturedMap>) | null): void;
+  /** Extra buttons for the control column under the light and place-name switches (Player postcard). */
+  controls?: ReactNode;
 }
 
 type LoadState =
@@ -56,9 +58,6 @@ type LoadState =
   | { status: 'ready'; scene: Scene };
 
 const MAX_DPR = 2;
-const MIN_PIN_OPACITY = 0.6;
-/** Height of a spot tag (number + icon) in CSS px; matches .diorama__tag (032). */
-const TAG_SIZE = 20;
 
 interface Tween {
   from: CameraState;
@@ -68,13 +67,6 @@ interface Tween {
   ease(t: number): number;
   yawDelta?: number;
 }
-
-/** What the camera frames: the block from its base to the top of the tallest tree, roof or pole. */
-const blockFrame = (scene: Scene): BlockFrame => ({
-  sideMeters: scene.extent.sideMeters,
-  zMin: scene.baseZ,
-  zMax: Math.max(scene.zTop + scene.treeHeight, scene.buildingTop, scene.markerTop),
-});
 
 const LIGHT_ICON: Record<LightId, string> = { day: '☀', morning: '🌫', dusk: '🌇' };
 
@@ -94,6 +86,8 @@ function DioramaInner({
   eraMode,
   activeIndex,
   onSelect,
+  onCaptureReady,
+  controls,
   onRetry,
   introDoneRef,
 }: DioramaProps & { onRetry(): void; introDoneRef: { current: boolean } }) {
@@ -151,23 +145,8 @@ function DioramaInner({
   /* ── data ── */
   useEffect(() => {
     let cancelled = false;
-    const ctx = document.createElement('canvas');
-    ctx.width = TILE_SIZE;
-    ctx.height = TILE_SIZE;
-    const c2d = ctx.getContext('2d', { willReadFrequently: true })!;
-    loadScene(project, {
-      viewportWidth: window.innerWidth, // D7: the device's width decides the phone budget
-      protomapsKey: PROTOMAPS_KEY,
-      lang: PROTOMAPS_LANG,
-      fetchDemPixels: makeFetchPixels(() => c2d),
-      fetchBuffer: async (url) => {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`land ${res.status}`);
-        return res.arrayBuffer();
-      },
-      onProgress: (done, total) => {
-        if (!cancelled) setLoad({ status: 'loading', done, total });
-      },
+    loadDioramaScene(project, (done, total) => {
+      if (!cancelled) setLoad({ status: 'loading', done, total });
     })
       .then((scene) => {
         if (!cancelled) setLoad(scene ? { status: 'ready', scene } : { status: 'error' });
@@ -184,32 +163,13 @@ function DioramaInner({
   const scene = load.status === 'ready' ? load.scene : null;
 
   /* ── pins: visible spots, same rules as the 2D markers ── */
-  const pins = useMemo(() => {
-    if (!scene) return [];
-    const hidden = hiddenSpotIdsOf(project.routes);
-    // p: the ground point (camera follow); anchor: the pole's top, where the tag sits (032)
-    const out: Array<{ index: number; spot: Spot; p: [number, number, number]; anchor: [number, number, number]; opacity: number }> = [];
-    project.spots.forEach((spot, index) => {
-      if (hidden.has(spot.id) || !eraVisible(spot.era, currentYear, eraMode)) return;
-      const [u, v] = toBlockUV(spot.latlng, scene.extent);
-      const p = scenePoint(scene.heights, scene.grid, scene.extent.sideMeters, scene.exag, u, v);
-      // same era rule as 2D, but never fainter than MIN_PIN_OPACITY: the 3D view
-      // has no time slider to bring a faded spot back (T10)
-      const anchor: [number, number, number] = [p[0], p[1], p[2] + scene.markerHeight];
-      out.push({ index, spot, p, anchor, opacity: Math.max(MIN_PIN_OPACITY, eraOpacity(spot.era, currentYear)) });
-    });
-    return out;
-  }, [scene, project, currentYear, eraMode]);
+  const pins = useMemo(
+    () => (scene ? scenePins(scene, project, currentYear, eraMode) : []),
+    [scene, project, currentYear, eraMode],
+  );
   const pinsRef = useRef(pins);
   // one pole per visible spot; faded with its tag (032)
-  const markers = useMemo(() => {
-    if (!scene) return [];
-    const out: MarkerInstance[] = [];
-    for (const pin of pins) {
-      out.push({ p: pin.p, size: scene.markerHeight, fade: 1 - pin.opacity });
-    }
-    return out;
-  }, [scene, pins]);
+  const markers = useMemo(() => (scene ? markersOf(pins, scene) : []), [scene, pins]);
   // read at draw time: the GL effect can run before the effect that syncs these (G1)
   const markersRef = useRef(markers);
   const labels = useMemo(() => (scene && showLabels ? scene.labels : []), [scene, showLabels]);
@@ -227,34 +187,7 @@ function DioramaInner({
     // throw to the host's error boundary (the Player falls back to 2D).
     const gl = canvas.getContext('webgl2', { antialias: true });
     if (!gl) throw new Error('diorama: WebGL2 context unavailable');
-    const side = scene.extent.sideMeters;
-    const mesh = buildTerrainMesh(scene.heights, scene.grid, side, scene.exag, scene.baseZ);
-    const terrain = new TerrainProgram(gl, mesh, meshAux(scene.grid), scene.mask, MASK_SIZE, scene.lines, scene.lineSize);
-    const trees = new TreeProgram(gl, scene.treeOffsets, scene.treeHeight);
-    const buildings = new BuildingProgram(gl, scene.buildings);
-    const models = new MarkerProgram(gl);
-    const paths: RoutePath[] = project.routes
-      .filter((r) => !r.hidden && r.pts.length > 1)
-      .map((r) => ({
-        points: densifyRoute(r.pts.map((p) => toBlockUV(p, scene.extent)), scene.grid, side).map((q) => ({
-          p: scenePoint(scene.heights, scene.grid, side, scene.exag, q.u, q.v, 2),
-          dist: q.dist,
-        })),
-      }));
-    const routes = new RouteProgram(gl, paths);
-    const frame = blockFrame(scene);
-
-    /** Match the backing store to the CSS size; returns the device pixel ratio used. */
-    const resize = () => {
-      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      return dpr;
-    };
+    const renderer = createSceneRenderer(gl, scene, project);
 
     drawRef.current = () => {
       if (gl.isContextLost()) return;
@@ -266,49 +199,33 @@ function DioramaInner({
         if (t < 1) tweening = true;
         else tweenRef.current = null;
       }
-      const dpr = resize();
-      const cssW = canvas.clientWidth || 1;
-      const cssH = canvas.clientHeight || 1;
-      const cam = camRef.current;
-      const m = orthoViewMatrix(cam.yaw, cam.pitch, cam.zoom, cam.pan, frame, cssW / cssH);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.DEPTH_TEST);
-      const sceneLight: SceneLight = { ...lightUniforms(lightRef.current), zRange: [scene.zBottom, scene.zTop] };
-      terrain.draw({ matrix: m, exag: scene.exag, contourMinor: scene.contour.minor, contourMajor: scene.contour.major, light: sceneLight });
-      trees.draw(m, sceneLight);
-      buildings.draw(m, sceneLight);
-      models.draw(m, sceneLight, markersRef.current);
-      // screen scale at the look-at point, for the dash pattern and panning
-      const mid = (frame.zMin + frame.zMax) / 2;
-      const yaw = (cam.yaw * Math.PI) / 180;
-      const a = projectPoint([cam.pan[0], cam.pan[1], mid], m, cssW, cssH);
-      const b = projectPoint([cam.pan[0] + Math.cos(yaw), cam.pan[1] - Math.sin(yaw), mid], m, cssW, cssH);
-      pxPerMeter.current = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      routes.draw({ matrix: m, viewport: [canvas.width, canvas.height], dpr, pxPerMeter: pxPerMeter.current * dpr });
-      // 033 D4: spot tags always show; peaks, then place names, give way to anything already placed
-      const taken: Rect[] = [];
-      for (const pin of pinsRef.current) {
-        const el = pinRefs.current.get(pin.index);
-        if (!el) continue;
-        const [x, y] = projectPoint(pin.anchor, m, cssW, cssH);
-        // the tag sits on its pole's top, its number centred over the pole
-        el.style.transform = `translate(${x - TAG_SIZE / 2}px, ${y - TAG_SIZE}px)`;
-        taken.push({ x: x - TAG_SIZE / 2, y: y - TAG_SIZE, w: sizes.current.get(el)?.w ?? TAG_SIZE, h: TAG_SIZE });
+      const target = {
+        cssW: canvas.clientWidth || 1,
+        cssH: canvas.clientHeight || 1,
+        dpr: Math.min(MAX_DPR, window.devicePixelRatio || 1),
+      };
+      const { matrix, pxPerMeter: ppm } = renderer.draw(camRef.current, lightRef.current, markersRef.current, target);
+      pxPerMeter.current = ppm;
+      const sizeOf = (el: HTMLElement | undefined) => (el ? sizes.current.get(el) : undefined);
+      const placed = placeOverlay(
+        matrix,
+        target,
+        pinsRef.current,
+        (index) => sizeOf(pinRefs.current.get(index))?.w ?? TAG_SIZE,
+        labelsRef.current,
+        (k) => sizeOf(labelRefs.current.get(k)) ?? { w: 0, h: 0 },
+      );
+      // elements not attached yet are skipped; the next draw places them
+      for (const tag of placed.tags) {
+        const el = pinRefs.current.get(tag.index);
+        if (el) el.style.transform = `translate(${tag.x}px, ${tag.y}px)`;
       }
-      labelsRef.current.forEach((label, k) => {
-        const el = labelRefs.current.get(k);
-        if (!el) return;
-        const [x, y] = projectPoint(label.p, m, cssW, cssH);
-        const { w, h } = sizes.current.get(el) ?? { w: 0, h: 0 };
-        // anchored at its bottom centre
-        const r: Rect = { x: x - w / 2, y: y - h, w, h };
-        const hide = r.x < 0 || r.y < 0 || r.x + w > cssW || r.y + h > cssH || taken.some((t) => overlaps(t, r));
-        el.style.transform = `translate(${r.x}px, ${r.y}px)`;
-        el.style.visibility = hide ? 'hidden' : 'visible';
-        if (!hide) taken.push(r);
-      });
+      for (const label of placed.labels) {
+        const el = labelRefs.current.get(label.k);
+        if (!el) continue;
+        el.style.transform = `translate(${label.x}px, ${label.y}px)`;
+        el.style.visibility = label.hide ? 'hidden' : 'visible';
+      }
       if (tweening) requestDraw();
     };
 
@@ -333,11 +250,7 @@ function DioramaInner({
       drawRef.current = () => {};
       // release GPU objects but keep the context: StrictMode re-runs this
       // effect on the same canvas, and loseContext() would leave it unusable
-      terrain.dispose();
-      trees.dispose();
-      buildings.dispose();
-      models.dispose();
-      routes.dispose();
+      renderer.dispose();
     };
   }, [scene, project, glEpoch, requestDraw]);
 
@@ -353,6 +266,37 @@ function DioramaInner({
     lightRef.current = light;
     requestDraw();
   }, [light, requestDraw]);
+
+  // 034 D5: what a postcard capture reads, kept current without re-creating the function
+  const shotRef = useRef({ currentYear, eraMode, activeIndex, showLabels });
+  useEffect(() => {
+    shotRef.current = { currentYear, eraMode, activeIndex, showLabels };
+  }, [currentYear, eraMode, activeIndex, showLabels]);
+  useEffect(() => {
+    if (!scene || !onCaptureReady) return;
+    onCaptureReady(async (cssW, cssH) => {
+      const capturer = createCapturer(scene, project);
+      try {
+        const now = shotRef.current;
+        return await capturer.shot(
+          {
+            // mid-flight (intro turn, follow): the angle it is heading to
+            cam: tweenRef.current?.to ?? camRef.current,
+            light: lightRef.current,
+            showLabels: now.showLabels,
+            year: now.currentYear,
+            eraMode: now.eraMode,
+            activeIndex: now.activeIndex,
+          },
+          cssW,
+          cssH,
+        );
+      } finally {
+        capturer.dispose();
+      }
+    });
+    return () => onCaptureReady(null);
+  }, [scene, project, onCaptureReady]);
 
   // camera: the intro turn once, then follow each new selection (030 D4/D5)
   const site = project.layout === 'site';
@@ -448,7 +392,7 @@ function DioramaInner({
   const showCard = !site && activePin && closedCard !== activeIndex;
 
   return (
-    <div className={`diorama diorama--${light}`} onContextMenu={(e) => e.preventDefault()}>
+    <div className="diorama" style={{ background: backdropCss(light) }} onContextMenu={(e) => e.preventDefault()}>
       {/* input lives on the canvas only: pins, card and buttons are siblings, so
           their clicks, scrolls and double-clicks never reach the camera */}
       <canvas
@@ -529,33 +473,35 @@ function DioramaInner({
       )}
 
       {scene && (
-        <button
-          className="diorama__light"
-          aria-label={`${t(`player.diorama.light.${light}`)} (${t('player.diorama.light.switch')})`}
-          title={`${t(`player.diorama.light.${light}`)} (${t('player.diorama.light.switch')})`}
-          onClick={() => {
-            const next = nextLight(light);
-            writeLightPref(next);
-            setLight(next);
-          }}
-        >
-          {LIGHT_ICON[light]}
-        </button>
-      )}
-
-      {scene && scene.labels.length > 0 && (
-        <button
-          className={`diorama__labels-toggle${showLabels ? '' : ' diorama__labels-toggle--off'}`}
-          aria-pressed={showLabels}
-          aria-label={t(showLabels ? 'player.diorama.labels.on' : 'player.diorama.labels.off')}
-          title={t(showLabels ? 'player.diorama.labels.on' : 'player.diorama.labels.off')}
-          onClick={() => {
-            writeLabelPref(!showLabels);
-            setShowLabels(!showLabels);
-          }}
-        >
-          Aa
-        </button>
+        <div className="diorama__controls">
+          <button
+            className="diorama__control diorama__light"
+            aria-label={`${t(`player.diorama.light.${light}`)} (${t('player.diorama.light.switch')})`}
+            title={`${t(`player.diorama.light.${light}`)} (${t('player.diorama.light.switch')})`}
+            onClick={() => {
+              const next = nextLight(light);
+              writeLightPref(next);
+              setLight(next);
+            }}
+          >
+            {LIGHT_ICON[light]}
+          </button>
+          {scene.labels.length > 0 && (
+            <button
+              className={`diorama__control diorama__labels-toggle${showLabels ? '' : ' diorama__labels-toggle--off'}`}
+              aria-pressed={showLabels}
+              aria-label={t(showLabels ? 'player.diorama.labels.on' : 'player.diorama.labels.off')}
+              title={t(showLabels ? 'player.diorama.labels.on' : 'player.diorama.labels.off')}
+              onClick={() => {
+                writeLabelPref(!showLabels);
+                setShowLabels(!showLabels);
+              }}
+            >
+              Aa
+            </button>
+          )}
+          {controls}
+        </div>
       )}
 
       {scene && (

@@ -1,7 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { SHADE_FLAT } from '../core/terrain/relief';
 import { sunVector } from './lighting';
-import { LIGHT_PREF_KEY, lightUniforms, nextLight, readLightPref, writeLightPref } from './lightPresets';
+import {
+  LIGHT_BACKDROP,
+  LIGHT_ORDER,
+  LIGHT_PREF_KEY,
+  backdropCss,
+  lightUniforms,
+  nextLight,
+  readLightPref,
+  writeLightPref,
+} from './lightPresets';
 
 function memStorage() {
   const data = new Map<string, string>();
@@ -53,5 +62,17 @@ describe('light presets (031 D4)', () => {
   it('survives storage that throws', () => {
     expect(readLightPref(throwing)).toBe('day');
     expect(() => writeLightPref('dusk', throwing)).not.toThrow();
+  });
+});
+
+describe('LIGHT_BACKDROP (034 D3)', () => {
+  it('gives every light two paper colours, used by the CSS gradient', () => {
+    for (const id of LIGHT_ORDER) {
+      const [inner, outer] = LIGHT_BACKDROP[id];
+      expect(inner).toMatch(/^#[0-9a-f]{6}$/);
+      expect(outer).toMatch(/^#[0-9a-f]{6}$/);
+      expect(backdropCss(id)).toContain(inner);
+      expect(backdropCss(id)).toContain(outer);
+    }
   });
 });

@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.13.0
+Version: 1.14.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -140,6 +140,14 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.14.0 3D Export and Postcards (2026-11)
+
+The 3D view can now be saved: the editor's image export has a 3D option, and the player's 3D view makes postcards. 立體視角可以帶走了：編輯器匯出圖片多了「立體」選項，播放器的立體畫面也能做明信片。
+
+- Export → Image → View: 3D. The arrow keys turn and tilt the block, + and − zoom; pick the light and whether place names show. Aspect ratios, frames, filters and the watermark work as before. 匯出 → 圖片 → 視角選「立體」：方向鍵左右轉與調俯角，＋－ 縮放；可選光線與是否顯示地名。比例、邊框、濾鏡、浮水印照常可用。
+- The 📮 button on the player's 3D view makes a postcard from the angle on screen. 播放器立體畫面的 📮 用當下的角度做明信片。
+- 3D is unavailable when the route covers more than 200 km, the device lacks WebGL2, or the base map is a screenshot; the export window says which. 路線範圍超過 200 km、裝置不支援 WebGL2、或底圖是截圖時無法選立體，匯出視窗會說明原因。
 
 ## v1.13.0 Place Names, Peaks and Railways (2026-11)
 

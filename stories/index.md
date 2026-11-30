@@ -3,7 +3,7 @@
 URL: https://trailpaint.org/stories/
 Parent: https://trailpaint.org/
 Languages: zh-TW / en / ja
-Version: 1.13.0
+Version: 1.14.0
 
 ## 這是什麼 / What is This
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CAMERA, panBy, rotate, zoomBy } from './cameraControl';
-import { orthoViewMatrix, project } from './camera';
+import { DEFAULT_CAMERA, adjustCamera, panBy, rotate, zoomBy } from './cameraControl';
+import { clampPitch, orthoViewMatrix, project } from './camera';
 
 const SIDE = 1000;
 
@@ -52,5 +52,27 @@ describe('panBy', () => {
     const lim = (SIDE / 2) * (1 - 1 / 2);
     expect(Math.abs(far.pan[0])).toBeLessThanOrEqual(lim + 1e-9);
     expect(Math.abs(far.pan[1])).toBeLessThanOrEqual(lim + 1e-9);
+  });
+});
+
+describe('adjustCamera (034 D4)', () => {
+  const cam = (o: Partial<typeof DEFAULT_CAMERA>) => ({ ...DEFAULT_CAMERA, ...o });
+  it('turns 30° per key and wraps to 0..360', () => {
+    expect(adjustCamera(cam({ yaw: 350 }), 'left', SIDE).yaw).toBe(20);
+    expect(adjustCamera(cam({ yaw: 10 }), 'right', SIDE).yaw).toBe(340);
+  });
+  it('tilts 10° per key within the pitch limits', () => {
+    expect(adjustCamera(cam({ pitch: 40 }), 'up', SIDE).pitch).toBe(30);
+    expect(adjustCamera(cam({ pitch: 40 }), 'down', SIDE).pitch).toBe(50);
+    const low = clampPitch(-90);
+    expect(adjustCamera(cam({ pitch: low }), 'up', SIDE).pitch).toBe(low);
+  });
+  it('zooms by 1.25 within the zoom limits, and pulls the pan back on the way out', () => {
+    expect(adjustCamera(cam({ zoom: 1 }), 'in', SIDE).zoom).toBe(1.25);
+    expect(adjustCamera(cam({ zoom: 4 }), 'in', SIDE).zoom).toBe(4);
+    const out = adjustCamera(cam({ zoom: 1.25, pan: [100, -100] }), 'out', SIDE);
+    expect(out.zoom).toBe(1);
+    expect(out.pan[0]).toBeCloseTo(0, 9);
+    expect(out.pan[1]).toBeCloseTo(0, 9);
   });
 });

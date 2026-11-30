@@ -29,9 +29,12 @@ export type StyleFilter = 'original' | 'sketch';
  * - overlaysImg = routes / markers / spot cards / photos（透明底，不受 filter 影響）
  * 拆兩層是為了讓「素描」等 filter 只套底圖，圖文匡與照片保留原貌。
  */
+/** 2D 截圖是圖片；034 立體截圖直接交出畫布（省掉 PNG 編解碼）。只讀寬高與 drawImage。 */
+export type CaptureLayer = HTMLImageElement | HTMLCanvasElement;
+
 export interface CapturedMap {
-  tilesImg: HTMLImageElement;
-  overlaysImg: HTMLImageElement;
+  tilesImg: CaptureLayer;
+  overlaysImg: CaptureLayer;
 }
 
 /* ── Crop ── */

@@ -56,3 +56,29 @@ export function panBy(s: CameraState, dxPx: number, dyPx: number, pxPerMeter: nu
   ];
   return { ...s, pan: clampPanForZoom(pan, side, s.zoom) };
 }
+
+export type CameraAction = 'left' | 'right' | 'up' | 'down' | 'in' | 'out';
+const STEP_YAW = 30;
+const STEP_PITCH = 10;
+const STEP_ZOOM = 1.25;
+
+/**
+ * 034 D4: the export window's arrow and zoom keys in 3D, matching the drag
+ * directions (a drag to the left raises yaw, a drag up lowers pitch).
+ */
+export function adjustCamera(s: CameraState, action: CameraAction, side: number): CameraState {
+  switch (action) {
+    case 'left':
+    case 'right': {
+      const yaw = s.yaw + (action === 'left' ? STEP_YAW : -STEP_YAW);
+      return { ...s, yaw: ((yaw % 360) + 360) % 360 };
+    }
+    case 'up':
+    case 'down':
+      return { ...s, pitch: clampPitch(s.pitch + (action === 'up' ? -STEP_PITCH : STEP_PITCH)) };
+    case 'in':
+      return zoomBy(s, STEP_ZOOM, side);
+    case 'out':
+      return zoomBy(s, 1 / STEP_ZOOM, side);
+  }
+}

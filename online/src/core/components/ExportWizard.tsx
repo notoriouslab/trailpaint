@@ -11,6 +11,9 @@ import { applyStyleFilter } from '../utils/styleFilters';
 import { createBackendShare } from '../utils/shareLink';
 import { buildProjectEmbedHtml } from '../utils/embedCode';
 import { t, currentLocale } from '../../i18n';
+import type { CameraAction } from '../../diorama/exportShot';
+import { useDioramaExport, type ExportView } from '../hooks/useDioramaExport';
+import ChipGroup from './ChipGroup';
 import './ExportWizard.css';
 
 interface ExportWizardProps {
@@ -30,6 +33,8 @@ const WIZARD_TABS: WizardTab[] = ['image', 'backup', 'interop'];
 const FORMATS: ExportFormat[] = ['full', '1:1', '9:16', '4:3'];
 const BORDERS: ExportBorderStyle[] = ['classic', 'paper', 'minimal'];
 const FILTERS: StyleFilter[] = ['original', 'sketch'];
+const VIEWS: ExportView[] = ['flat', '3d'];
+const LABEL_CHOICES = [true, false] as const;
 
 /** Copy text to clipboard with iOS Safari fallback */
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -108,6 +113,16 @@ function getAiPrompt(routeName: string, aiStyle: AiStyle): string {
 
 const PAN_STEP = 80; // pixels per click
 
+/** 2D pan and zoom per key, in the order of CameraAction. */
+const FLAT_STEP: Record<CameraAction, [number, number, number]> = {
+  left: [-PAN_STEP, 0, 0],
+  right: [PAN_STEP, 0, 0],
+  up: [0, -PAN_STEP, 0],
+  down: [0, PAN_STEP, 0],
+  in: [0, 0, 0.5],
+  out: [0, 0, -0.5],
+};
+
 export default function ExportWizard({
   baseImage,
   onClose,
@@ -148,6 +163,13 @@ export default function ExportWizard({
     toastTimer.current = setTimeout(() => setToast(''), 2000);
   }, []);
 
+  // 034 D4: the 3D view has its own state and never touches the 2D capture (baseImage, onCapture, onAdjust)
+  const onDioramaFail = useCallback(() => showToast(t('export.view.failed')), [showToast]);
+  const d3 = useDioramaExport({ project, isMapMode, format, onFail: onDioramaFail });
+  const { view, pad: pad3d } = d3;
+  const shown = view === '3d' ? d3.img : baseImage;
+  const busy = view === '3d' ? d3.busy : adjusting || capturing;
+
   const handleAdjust = useCallback(async (dx: number, dy: number, dZoom: number) => {
     if (adjusting) return;
     setAdjusting(true);
@@ -164,17 +186,27 @@ export default function ExportWizard({
   // trigger onCapture (which collapses sidebar + panBy + captureMap in App.tsx).
   useEffect(() => {
     if (activeTab !== 'image') return;
+    if (view !== 'flat') return;
     if (baseImage) return;
     if (capturing) return;
     setCapturing(true);
     onCapture().finally(() => setCapturing(false));
-  }, [activeTab, baseImage, capturing, onCapture]);
+  }, [activeTab, view, baseImage, capturing, onCapture]);
+
+  const handlePad = useCallback((action: CameraAction) => {
+    if (view === '3d') {
+      pad3d(action);
+      return;
+    }
+    const [dx, dy, dz] = FLAT_STEP[action];
+    void handleAdjust(dx, dy, dz);
+  }, [view, pad3d, handleAdjust]);
 
   // Render preview whenever settings change
   useEffect(() => {
-    if (!baseImage || !previewRef.current) return;
+    if (!shown || !previewRef.current) return;
 
-    const canvas = renderExportCanvas(baseImage, {
+    const canvas = renderExportCanvas(shown, {
       format,
       borderStyle,
       filter,
@@ -194,17 +226,17 @@ export default function ExportWizard({
 
     const ctx = preview.getContext('2d')!;
     ctx.drawImage(canvas, 0, 0, preview.width, preview.height);
-  }, [baseImage, format, borderStyle, filter, showWatermark, routes, isMapMode]);
+  }, [shown, format, borderStyle, filter, showWatermark, routes, isMapMode]);
 
   // Download at full resolution (always 2x)
   const handleDownload = useCallback(async () => {
-    if (!baseImage) return;
+    if (!shown) return;
 
     setDownloading(true);
     await new Promise((r) => setTimeout(r, 50));
 
     try {
-      const canvas = renderExportCanvas(baseImage, {
+      const canvas = renderExportCanvas(shown, {
         format,
         borderStyle,
         filter,
@@ -218,7 +250,8 @@ export default function ExportWizard({
       const date = new Date().toISOString().slice(0, 10);
       const fmtSuffix = format === 'full' ? '' : `-${format.replace(':', 'x')}`;
       const filterSuffix = filter === 'original' ? '' : `-${filter}`;
-      link.download = `trailpaint-${sanitizeFilename(projectName)}-${date}${fmtSuffix}${filterSuffix}.png`;
+      const viewSuffix = view === '3d' ? '-3d' : '';
+      link.download = `trailpaint-${sanitizeFilename(projectName)}-${date}${viewSuffix}${fmtSuffix}${filterSuffix}.png`;
       link.href = finalUrl;
       link.click();
     } catch (err) {
@@ -227,7 +260,7 @@ export default function ExportWizard({
     } finally {
       setDownloading(false);
     }
-  }, [baseImage, format, borderStyle, filter, showWatermark, routes, projectName, isMapMode]);
+  }, [shown, view, format, borderStyle, filter, showWatermark, routes, projectName, isMapMode]);
 
   const handleCopyShareLink = useCallback(async () => {
     // Call the backend exactly once per click and share the Promise across
@@ -315,81 +348,97 @@ export default function ExportWizard({
             <>
           {/* Preview area */}
           <div className="export-preview__canvas-wrap">
-            {baseImage && <canvas ref={previewRef} className="export-preview__canvas" />}
-            {(adjusting || capturing) && <div className="export-preview__loading">{t('export.preview.capturing')}</div>}
+            {shown && <canvas ref={previewRef} className="export-preview__canvas" />}
+            {busy && (
+              <div className="export-preview__loading">
+                {t(view === '3d' ? 'player.diorama.loading' : 'export.preview.capturing')}
+              </div>
+            )}
             {/* View adjustment controls */}
             <div className="export-preview__adjust">
               <div className="export-preview__adjust-pad">
-                <button className="export-preview__adjust-btn" disabled={!baseImage || adjusting || capturing} onClick={() => handleAdjust(0, -PAN_STEP, 0)} title={t('export.adjust.up')}>▲</button>
+                <button className="export-preview__adjust-btn" disabled={!shown || busy} onClick={() => handlePad('up')} title={t('export.adjust.up')}>▲</button>
                 <div className="export-preview__adjust-row">
-                  <button className="export-preview__adjust-btn" disabled={!baseImage || adjusting || capturing} onClick={() => handleAdjust(-PAN_STEP, 0, 0)} title={t('export.adjust.left')}>◀</button>
-                  <button className="export-preview__adjust-btn" disabled={!baseImage || adjusting || capturing} onClick={() => handleAdjust(PAN_STEP, 0, 0)} title={t('export.adjust.right')}>▶</button>
+                  <button className="export-preview__adjust-btn" disabled={!shown || busy} onClick={() => handlePad('left')} title={t('export.adjust.left')}>◀</button>
+                  <button className="export-preview__adjust-btn" disabled={!shown || busy} onClick={() => handlePad('right')} title={t('export.adjust.right')}>▶</button>
                 </div>
-                <button className="export-preview__adjust-btn" disabled={!baseImage || adjusting || capturing} onClick={() => handleAdjust(0, PAN_STEP, 0)} title={t('export.adjust.down')}>▼</button>
+                <button className="export-preview__adjust-btn" disabled={!shown || busy} onClick={() => handlePad('down')} title={t('export.adjust.down')}>▼</button>
               </div>
               <div className="export-preview__adjust-zoom">
-                <button className="export-preview__adjust-btn" disabled={!baseImage || adjusting || capturing} onClick={() => handleAdjust(0, 0, 0.5)} title={t('export.adjust.zoomIn')}>+</button>
-                <button className="export-preview__adjust-btn" disabled={!baseImage || adjusting || capturing} onClick={() => handleAdjust(0, 0, -0.5)} title={t('export.adjust.zoomOut')}>−</button>
+                <button className="export-preview__adjust-btn" disabled={!shown || busy} onClick={() => handlePad('in')} title={t('export.adjust.zoomIn')}>+</button>
+                <button className="export-preview__adjust-btn" disabled={!shown || busy} onClick={() => handlePad('out')} title={t('export.adjust.zoomOut')}>−</button>
               </div>
             </div>
           </div>
 
           {/* Controls */}
           <div className="export-preview__controls">
-            {/* Format */}
-            <div className="export-preview__section">
-              <label className="export-preview__label">{t('export.preview.format')}</label>
-              <div className="export-preview__chips">
-                {FORMATS.map((f) => (
-                  <button
-                    key={f}
-                    className={`export-preview__chip${format === f ? ' export-preview__chip--active' : ''}`}
-                    onClick={() => setFormat(f)}
-                  >
-                    {FORMAT_LABEL[f]()}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* View: 2D or 3D (034 D4) */}
+            <ChipGroup<ExportView>
+              label={t('export.view.label')}
+              options={VIEWS}
+              value={view}
+              onChange={(v) => (v === '3d' ? void d3.enter() : d3.showFlat())}
+              labelOf={(v) => t(`export.view.${v}`)}
+              optionDisabled={(v) => v === '3d' && (d3.block !== null || (d3.busy && view !== '3d'))}
+              optionTitle={(v) => (v === '3d' && d3.block ? t(`export.view.${d3.block}`) : undefined)}
+            >
+              {d3.block && <p className="export-preview__view-hint">{t(`export.view.${d3.block}`)}</p>}
+            </ChipGroup>
 
-            {/* Border */}
-            <div className="export-preview__section">
-              <label className="export-preview__label">{t('export.borderStyle')}</label>
-              <div className="export-preview__chips">
-                {BORDERS.map((b) => (
-                  <button
-                    key={b}
-                    className={`export-preview__chip${borderStyle === b ? ' export-preview__chip--active' : ''}`}
-                    onClick={() => setBorderStyle(b)}
-                  >
-                    {BORDER_LABEL[b]()}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Format (3D re-shoots on change, so locked while a shot runs) */}
+            <ChipGroup
+              label={t('export.preview.format')}
+              options={FORMATS}
+              value={format}
+              onChange={setFormat}
+              labelOf={(f) => FORMAT_LABEL[f]()}
+              disabled={view === '3d' && d3.busy}
+            />
 
-            {/* Style Filter */}
-            <div className="export-preview__section">
-              <label className="export-preview__label">{t('export.preview.filter')}</label>
-              <div className="export-preview__chips">
-                {FILTERS.map((f) => (
-                  <button
-                    key={f}
-                    className={`export-preview__chip${filter === f ? ' export-preview__chip--active' : ''}`}
-                    onClick={() => setFilter(f)}
-                  >
-                    {FILTER_LABEL[f]()}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {view === '3d' && d3.lightOrder && (
+              <>
+                <ChipGroup
+                  label={t('export.light.label')}
+                  options={d3.lightOrder}
+                  value={d3.light}
+                  onChange={d3.setLight}
+                  labelOf={(id) => t(`player.diorama.light.${id}`)}
+                  disabled={d3.busy}
+                />
+                <ChipGroup
+                  label={t('export.labels.label')}
+                  options={LABEL_CHOICES}
+                  value={d3.showLabels}
+                  onChange={d3.setShowLabels}
+                  labelOf={(on) => t(on ? 'export.labels.on' : 'export.labels.off')}
+                  disabled={d3.busy}
+                />
+              </>
+            )}
+
+            <ChipGroup
+              label={t('export.borderStyle')}
+              options={BORDERS}
+              value={borderStyle}
+              onChange={setBorderStyle}
+              labelOf={(b) => BORDER_LABEL[b]()}
+            />
+
+            <ChipGroup
+              label={t('export.preview.filter')}
+              options={FILTERS}
+              value={filter}
+              onChange={setFilter}
+              labelOf={(f) => FILTER_LABEL[f]()}
+            />
 
             {/* Action buttons */}
             <div className="export-preview__actions">
               <button
                 className="export-preview__btn export-preview__btn--primary"
                 onClick={handleDownload}
-                disabled={downloading || !baseImage}
+                disabled={downloading || !shown || busy}
               >
                 {downloading ? t('export.preview.downloading') : t('export.preview.download')}
               </button>

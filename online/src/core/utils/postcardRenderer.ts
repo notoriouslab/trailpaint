@@ -107,8 +107,8 @@ function drawMapCoverFit(
   dh: number,
 ): void {
   const src = cm.tilesImg;
-  const sw = src.naturalWidth || src.width;
-  const sh = src.naturalHeight || src.height;
+  const sw = ('naturalWidth' in src ? src.naturalWidth : 0) || src.width;
+  const sh = ('naturalHeight' in src ? src.naturalHeight : 0) || src.height;
   if (sw === 0 || sh === 0) return;
   const scale = Math.max(dw / sw, dh / sh);
   const renderW = sw * scale;

@@ -216,6 +216,19 @@
   border-color: #b45309;
 }
 
+.export-preview__chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #fdf8ef;
+}
+
+/* 034: why 3D is not available */
+.export-preview__view-hint {
+  margin: 0;
+  font-size: 11px;
+  color: #8b6a40;
+}
+
 /* Action buttons */
 .export-preview__actions {
   display: flex;
