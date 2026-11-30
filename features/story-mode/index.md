@@ -19,7 +19,13 @@ Language: zh-TW
 - **歷史地圖疊加**：16 張老地圖圖磚疊在現代底圖上。中研院臺灣百年歷史地圖 8 張（1897、1904、1921、1945、1955、1966、1989、1993）、中研院 CCTS 中國七朝（西漢、三國、唐、南宋、元、明、清）、DARE 羅馬帝國 AD 200
 - **年代滑桿**：拖動切換同時代的歷史地圖，景點依年代出現
 - **全螢幕模式**：適合展場、教學投影、電視屏
-- **多底圖切換**：Voyager、Positron、Dark Matter、OSM Standard、Protomaps
+- **多底圖切換**：標準地圖（Protomaps 多語向量）、OSM 步道、等高線、衛星圖、暗色地圖
+- **立體視角**：按「立體」把路線放上可旋轉的手繪地形，樹林、河流、建築自動長出，景點立竿標上編號與圖示，並標出地名、山峰高程與鐵道；可切白天、清晨薄霧、黃昏
+- **明信片**：每個景點一鍵生成 1080×1080 方圖（地圖、景點卡、年代印章）
+
+![九份老街到金瓜石：平面地圖](https://trailpaint.org/examples/player-jiufen-2d.jpg) ![九份老街到金瓜石：立體視角](https://trailpaint.org/examples/player-jiufen-3d.jpg)
+
+![絲路 2000 年合輯：年代滑桿切到唐代](https://trailpaint.org/examples/silk-road-2000-compilation.jpg)
 
 ## 兩種啟動方式
 

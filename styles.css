@@ -306,6 +306,18 @@ a:hover { border-bottom-color: var(--accent); }
 .card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
 .card h3 { color: var(--ink); font-size: 1.1rem; margin-bottom: 0.4rem; }
 .card p { color: var(--muted); font-size: 0.95rem; margin: 0; line-height: 1.6; }
+.card-pic { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; margin-bottom: 0.9rem; background: var(--line); }
+.page .card-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top center; margin: 0; border-radius: 0; box-shadow: none; display: block; }
+
+/* ── Feature shots (/features/) ── */
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem; margin: 1rem 0 2.5rem; }
+.shot { margin: 0; }
+.page .shot img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top center; margin: 0 0 0.6rem; display: block; }
+.shot figcaption { font-size: 0.92rem; color: var(--muted); line-height: 1.6; }
+.shot figcaption strong { display: block; font-size: 1.05rem; margin-bottom: 0.15rem; }
+.shot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin: 1rem 0; }
+.page .shot-pair img { margin: 0; width: 100%; }
+@media (max-width: 600px) { .shots, .shot-pair { grid-template-columns: 1fr; } }
 
 /* ── Footer ── */
 .footer {
