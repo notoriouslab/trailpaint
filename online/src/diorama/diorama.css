@@ -37,6 +37,43 @@
   transform: translate(-9999px, -9999px);
 }
 
+.diorama__tag {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  box-sizing: border-box;
+  background: #fef9e7;
+  color: #7c3a0e;
+  border: 1.5px solid #7c3a0e;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  font-family: Georgia, serif;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* one ring only: the number shares the tag's border instead of drawing its own */
+.diorama__tag-num {
+  min-width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diorama__tag--active {
+  background: #b45309;
+  color: #fff;
+}
+
+.diorama__tag-icon {
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 5px 0 1px;
+}
+
 .diorama__status {
   position: absolute;
   top: 50%;

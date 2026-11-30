@@ -14,7 +14,6 @@ import { makeFetchPixels } from '../map/terrain/computeTile';
 import { TILE_SIZE } from '../core/terrain/elevationSource';
 import { t } from '../i18n';
 import SpotCardContent from '../player/SpotCardContent';
-import { spotPinStyle, SPOT_PIN_SIZE } from '../player/spotPin';
 import { toBlockUV } from './extent';
 import { densifyRoute, scenePoint } from './dem';
 import { orthoViewMatrix, project as projectPoint, type BlockFrame } from './camera';
@@ -35,6 +34,8 @@ import { TerrainProgram } from './gl/terrainProgram';
 import { RouteProgram, type RoutePath } from './gl/routeProgram';
 import { TreeProgram } from './gl/treeProgram';
 import { BuildingProgram } from './gl/buildingProgram';
+import { MarkerProgram, type MarkerInstance } from './gl/markerProgram';
+import { getIcon } from '../core/icons';
 import type { SceneLight } from './gl/light';
 import { lightUniforms, nextLight, readLightPref, writeLightPref, type LightId } from './lightPresets';
 import './diorama.css';
@@ -54,6 +55,8 @@ type LoadState =
 
 const MAX_DPR = 2;
 const MIN_PIN_OPACITY = 0.6;
+/** Height of a spot tag (number + icon) in CSS px; matches .diorama__tag (032). */
+const TAG_SIZE = 20;
 
 interface Tween {
   from: CameraState;
@@ -64,11 +67,11 @@ interface Tween {
   yawDelta?: number;
 }
 
-/** What the camera frames: the block from its base to the top of the tallest tree or roof. */
+/** What the camera frames: the block from its base to the top of the tallest tree, roof or pole. */
 const blockFrame = (scene: Scene): BlockFrame => ({
   sideMeters: scene.extent.sideMeters,
   zMin: scene.baseZ,
-  zMax: Math.max(scene.zTop + scene.treeHeight, scene.buildingTop),
+  zMax: Math.max(scene.zTop + scene.treeHeight, scene.buildingTop, scene.markerTop),
 });
 
 const LIGHT_ICON: Record<LightId, string> = { day: '☀', morning: '🌫', dusk: '🌇' };
@@ -176,18 +179,31 @@ function DioramaInner({
   const pins = useMemo(() => {
     if (!scene) return [];
     const hidden = hiddenSpotIdsOf(project.routes);
-    const out: Array<{ index: number; spot: Spot; p: [number, number, number]; opacity: number }> = [];
+    // p: the ground point (camera follow); anchor: the pole's top, where the tag sits (032)
+    const out: Array<{ index: number; spot: Spot; p: [number, number, number]; anchor: [number, number, number]; opacity: number }> = [];
     project.spots.forEach((spot, index) => {
       if (hidden.has(spot.id) || !eraVisible(spot.era, currentYear, eraMode)) return;
       const [u, v] = toBlockUV(spot.latlng, scene.extent);
       const p = scenePoint(scene.heights, scene.grid, scene.extent.sideMeters, scene.exag, u, v);
       // same era rule as 2D, but never fainter than MIN_PIN_OPACITY: the 3D view
       // has no time slider to bring a faded spot back (T10)
-      out.push({ index, spot, p, opacity: Math.max(MIN_PIN_OPACITY, eraOpacity(spot.era, currentYear)) });
+      const anchor: [number, number, number] = [p[0], p[1], p[2] + scene.markerHeight];
+      out.push({ index, spot, p, anchor, opacity: Math.max(MIN_PIN_OPACITY, eraOpacity(spot.era, currentYear)) });
     });
     return out;
   }, [scene, project, currentYear, eraMode]);
   const pinsRef = useRef(pins);
+  // one pole per visible spot; faded with its tag (032)
+  const markers = useMemo(() => {
+    if (!scene) return [];
+    const out: MarkerInstance[] = [];
+    for (const pin of pins) {
+      out.push({ p: pin.p, size: scene.markerHeight, fade: 1 - pin.opacity });
+    }
+    return out;
+  }, [scene, pins]);
+  // read at draw time: the GL effect can run before the effect that syncs these (G1)
+  const markersRef = useRef(markers);
 
   /* ── GL ── */
   useEffect(() => {
@@ -202,6 +218,7 @@ function DioramaInner({
     const terrain = new TerrainProgram(gl, mesh, meshAux(scene.grid), scene.mask, MASK_SIZE, scene.lines, scene.lineSize);
     const trees = new TreeProgram(gl, scene.treeOffsets, scene.treeHeight);
     const buildings = new BuildingProgram(gl, scene.buildings);
+    const models = new MarkerProgram(gl);
     const paths: RoutePath[] = project.routes
       .filter((r) => !r.hidden && r.pts.length > 1)
       .map((r) => ({
@@ -248,6 +265,7 @@ function DioramaInner({
       terrain.draw({ matrix: m, exag: scene.exag, contourMinor: scene.contour.minor, contourMajor: scene.contour.major, light: sceneLight });
       trees.draw(m, sceneLight);
       buildings.draw(m, sceneLight);
+      models.draw(m, sceneLight, markersRef.current);
       // screen scale at the look-at point, for the dash pattern and panning
       const mid = (frame.zMin + frame.zMax) / 2;
       const yaw = (cam.yaw * Math.PI) / 180;
@@ -258,8 +276,9 @@ function DioramaInner({
       for (const pin of pinsRef.current) {
         const el = pinRefs.current.get(pin.index);
         if (!el) continue;
-        const [x, y] = projectPoint(pin.p, m, cssW, cssH);
-        el.style.transform = `translate(${x - SPOT_PIN_SIZE / 2}px, ${y - SPOT_PIN_SIZE / 2}px)`;
+        const [x, y] = projectPoint(pin.anchor, m, cssW, cssH);
+        // the tag sits on its pole's top, its number centred over the pole
+        el.style.transform = `translate(${x - TAG_SIZE / 2}px, ${y - TAG_SIZE}px)`;
       }
       if (tweening) requestDraw();
     };
@@ -288,6 +307,7 @@ function DioramaInner({
       terrain.dispose();
       trees.dispose();
       buildings.dispose();
+      models.dispose();
       routes.dispose();
     };
   }, [scene, project, glEpoch, requestDraw]);
@@ -295,8 +315,9 @@ function DioramaInner({
   // selection, year or pin set changed → reposition pins (the draw runs on the next frame, after this)
   useEffect(() => {
     pinsRef.current = pins;
+    markersRef.current = markers;
     requestDraw();
-  }, [pins, activeIndex, requestDraw]);
+  }, [pins, markers, activeIndex, requestDraw]);
 
   useEffect(() => {
     lightRef.current = light;
@@ -429,7 +450,10 @@ function DioramaInner({
               onSelect(pin.index);
             }}
           >
-            <div style={spotPinStyle(activeIndex === pin.index)}>{pin.spot.num}</div>
+            <div className={`diorama__tag${activeIndex === pin.index ? ' diorama__tag--active' : ''}`}>
+              <span className="diorama__tag-num">{pin.spot.num}</span>
+              <span className="diorama__tag-icon">{getIcon(pin.spot.iconId).emoji}</span>
+            </div>
           </div>
         ))}
       </div>

@@ -42,10 +42,11 @@ describe('orientedBox (031 D1)', () => {
 });
 
 describe('buildingTileZoom (031 D2)', () => {
-  it('uses z15 for a small block, z14 for a mid one, none past 10 km', () => {
+  it('uses z15 for a small block, z14 for a mid one, z13 for a city walk, none past 20 km', () => {
     expect(buildingTileZoom({ center: [31.8, 35.23], sideMeters: 1400 })).toBe(15);
     expect(buildingTileZoom({ center: [25.03, 121.54], sideMeters: 6300 })).toBe(14);
-    expect(buildingTileZoom({ center: [25.03, 121.54], sideMeters: 12000 })).toBeNull();
+    expect(buildingTileZoom({ center: [25.03, 121.54], sideMeters: 12000 })).toBe(13);
+    expect(buildingTileZoom({ center: [25.03, 121.54], sideMeters: 21000 })).toBeNull();
   });
 });
 
@@ -84,7 +85,7 @@ describe('fetchBuildings (031 D2)', () => {
 
   it('returns null when a tile fails and nothing for a large block', async () => {
     expect(await fetchBuildings(e, 'key', async () => { throw new Error('503'); }, 100)).toBeNull();
-    const big = await fetchBuildings({ center: [25, 121], sideMeters: 20000 }, 'key', async () => tile, 100);
+    const big = await fetchBuildings({ center: [25, 121], sideMeters: 21000 }, 'key', async () => tile, 100);
     expect(big!.length).toBe(0);
   });
 });

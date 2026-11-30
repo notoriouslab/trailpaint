@@ -9,8 +9,8 @@ import type { DioramaExtent } from './extent';
 import { tileToUV, type FetchBuffer } from './landMask';
 import { coveringTiles } from './tiles';
 
-/** Same limit as the trees: past 10 km a house is under a pixel. */
-export const BUILDING_MAX_SIDE = 10000;
+/** Same limit as the trees. 032 QA raised 10 → 20 km so city walks (London: 12 km of route, 16.8 km block) get their landmarks. */
+export const BUILDING_MAX_SIDE = 20000;
 /** Two storeys when OSM has no height. */
 export const DEFAULT_HEIGHT = 6;
 const MAX_TILES = 25;
@@ -19,12 +19,12 @@ const POLYGON = 3;
 export const RAW_STRIDE = 8;
 
 /**
- * z15 carries every building, z14 only large ones (031 measured 5,916 vs 61
- * in one Taipei tile). Use the most detailed zoom that needs ≤ 25 tiles.
+ * z15 carries every building, z14 to z12 only large ones (031 measured 5,916,
+ * 61, 28 and 8 in one Taipei tile). Use the most detailed zoom that needs ≤ 25 tiles.
  */
 export function buildingTileZoom(e: DioramaExtent): number | null {
   if (e.sideMeters > BUILDING_MAX_SIDE) return null;
-  for (const z of [15, 14]) if (coveringTiles(e, z).length <= MAX_TILES) return z;
+  for (const z of [15, 14, 13, 12]) if (coveringTiles(e, z).length <= MAX_TILES) return z;
   return null;
 }
 

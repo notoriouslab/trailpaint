@@ -8,19 +8,22 @@ import type { Project } from '../core/models/types';
 import { DemCache, type FetchTile } from '../core/terrain/demCache';
 import { terrariumSource } from '../core/terrain/elevationSource';
 import { smooth3 } from '../core/terrain/relief';
-import { baseZ, dioramaContourInterval, dioramaExtent, exaggeration, gridSize, isNarrowViewport, pickDemZoom, type DioramaExtent } from './extent';
+import { baseZ, dioramaContourInterval, dioramaExtent, exaggeration, gridSize, isNarrowViewport, pickDemZoom, toBlockUV, type DioramaExtent } from './extent';
 import { buildMosaic, heightAtUV, sampleHeights, scenePoint } from './dem';
 import { fetchBuildings, RAW_STRIDE } from './buildings';
 import { BUILDING_STRIDE } from './gl/buildingProgram';
 import { fetchLandFeatures, rasterizeMask, type FetchBuffer } from './landMask';
 import { rasterizeLines } from './lineMask';
+import { clearAroundSpots, clearTreesAround, markerHeightFor } from './markers';
+import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
 import { coveringTiles } from './tiles';
 import { placeTrees } from './trees';
 
 export const MASK_SIZE = 512;
-// doubled after T10: at 2500 a wood read as scattered dots
-const TREES_DESKTOP = 5000;
-const TREES_PHONE = 2400;
+// doubled after T10 (2500 read as scattered dots); 032 QA: 5000 buried a city park
+// under one carpet of crowns, so 30 % fewer
+const TREES_DESKTOP = 3500;
+const TREES_PHONE = 1700;
 const SMOOTH_PASSES = 2;
 // 030 D1: road and river texture, halved on phones
 const LINE_SIZE_DESKTOP = 2048;
@@ -51,6 +54,10 @@ export interface Scene {
   /** x, y, z per tree, scene metres. */
   treeOffsets: Float32Array;
   treeHeight: number;
+  /** Spot pole height, scene metres (032). */
+  markerHeight: number;
+  /** Top of the highest pole (camera framing), or −Infinity without poles. */
+  markerTop: number;
 }
 
 export interface LoadOptions {
@@ -121,15 +128,14 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
   const uvTrees = mask
     ? placeTrees(mask, MASK_SIZE, side, narrow ? TREES_PHONE : TREES_DESKTOP, seedOf(project.name))
     : [];
-  const treeOffsets = new Float32Array(uvTrees.length * 3);
+  let treeOffsets: Float32Array = new Float32Array(uvTrees.length * 3);
   uvTrees.forEach(([u, v], k) => treeOffsets.set(scenePoint(heights, grid, side, exag, u, v), k * 3));
 
   // boxes sit on the ground at their centre and reach down one grid cell's
   // height difference, so a box on a slope does not float (031 D2)
   const raw = rawBuildings ?? new Float32Array(0);
   const count = raw.length / RAW_STRIDE;
-  const buildings = new Float32Array(count * BUILDING_STRIDE);
-  let buildingTop = -Infinity;
+  let buildings: Float32Array = new Float32Array(count * BUILDING_STRIDE);
   for (let k = 0; k < count; k++) {
     const r = k * RAW_STRIDE;
     const u = raw[r + 6], v = raw[r + 7];
@@ -141,8 +147,25 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     const zBase = (ground - drop) * exag;
     const h = (raw[r + 5] + drop) * exag;
     buildings.set([raw[r], raw[r + 1], zBase, raw[r + 2], raw[r + 3], raw[r + 4], h], k * BUILDING_STRIDE);
-    buildingTop = Math.max(buildingTop, zBase + h);
   }
+
+  // 032 D6: no building over a spot's pole
+  const markerHeight = markerHeightFor(side);
+  const hidden = hiddenSpotIdsOf(project.routes);
+  const modelSpots = project.spots
+    .filter((s) => !hidden.has(s.id))
+    .map((s) => {
+      const [u, v] = toBlockUV(s.latlng, extent);
+      return scenePoint(heights, grid, side, exag, u, v);
+    });
+  const clearXY = modelSpots.map(([x, y]) => [x, y] as const);
+  buildings = clearAroundSpots(buildings, clearXY, 0.6 * markerHeight);
+  // trees too: a base lost under a wood's crowns does not read as a spot (032 QA)
+  treeOffsets = clearTreesAround(treeOffsets, clearXY, 0.6 * markerHeight);
+  let buildingTop = -Infinity;
+  for (let o = 0; o < buildings.length; o += BUILDING_STRIDE) buildingTop = Math.max(buildingTop, buildings[o + 2] + buildings[o + 6]);
+  let markerTop = -Infinity;
+  for (const [, , z] of modelSpots) markerTop = Math.max(markerTop, z + markerHeight);
 
   return {
     extent,
@@ -159,7 +182,9 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     buildings,
     buildingTop,
     treeOffsets,
-    // 1.5 % of the side (T10 follow-up, was 1 %): visible at any block size up to 10 km
+    // 1.5 % of the side (T10 follow-up, was 1 %): visible at any block size up to 20 km
     treeHeight: Math.max(27, side * 0.015),
+    markerHeight,
+    markerTop,
   };
 }

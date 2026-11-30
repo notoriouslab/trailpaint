@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import type { Project } from '../core/models/types';
 import { TILE_SIZE } from '../core/terrain/elevationSource';
 import { loadScene } from './loadScene';
+import { markerHeightFor } from './markers';
 import { encodeTile } from './testMvt';
 import { dioramaExtent } from './extent';
 import { tileX, tileY } from './tiles';
@@ -104,6 +105,37 @@ describe('loadScene', () => {
     expect(b[6]).toBeCloseTo(12 * scene!.exag);
     expect(scene!.buildingTop).toBeCloseTo(112 * scene!.exag);
     expect(scene!.zBottom).toBeCloseTo(100 * scene!.exag);
+  });
+
+  it('clears buildings around a spot\'s pole, not around a hidden spot (032 D6)', async () => {
+    const empty = encodeTile({});
+    const e = dioramaExtent(passion)!;
+    const n = 2 ** 15;
+    const fx = tileX(e.center[1], n), fy = tileY(e.center[0], n);
+    const tx = Math.floor(fx), ty = Math.floor(fy);
+    const px = Math.round((fx - tx) * 4096), py = Math.round((fy - ty) * 4096);
+    const house = encodeTile({ buildings: [{ kind: 'building', box: [px - 50, py - 50, px + 50, py + 50], props: { height: 12 } }] });
+    const withSpot = (iconId: string): Project => ({
+      ...passion,
+      spots: [...passion.spots, { ...passion.spots[0], id: 'model-spot', latlng: [e.center[0], e.center[1]], iconId }],
+    });
+    const load = (p: Project) =>
+      loadScene(p, {
+        viewportWidth: 1280,
+        protomapsKey: 'key',
+        fetchDemPixels: async () => flatTile(100),
+        fetchBuffer: async (url) => (url.includes(`/15/${tx}/${ty}.mvt`) ? house : empty),
+      });
+    const camp = (await load(withSpot('camp')))!;
+    expect(camp.buildings.length).toBe(0);
+    expect(camp.buildingTop).toBe(-Infinity);
+    expect(camp.markerHeight).toBe(markerHeightFor(e.sideMeters));
+    expect(camp.markerTop).toBeCloseTo(100 * camp.exag + camp.markerHeight);
+    // the same spot on a hidden route has no pole: the house stays
+    const hiddenSpot = withSpot('pin');
+    hiddenSpot.routes = [...hiddenSpot.routes, { ...hiddenSpot.routes[0], id: 'hidden-route', hidden: true, spotIds: ['model-spot'] }];
+    const hidden = (await load(hiddenSpot))!;
+    expect(hidden.buildings.length).toBe(7);
   });
 
   it('uses the phone grid on narrow viewports', async () => {

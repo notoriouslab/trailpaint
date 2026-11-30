@@ -1,9 +1,10 @@
 /**
  * 029 D9 — tree positions: a jittered grid over the block, kept where the
  * mask says wood and not water. Spacing comes from the count cap (desktop
- * 5000, phone 2400). No trees above 10 km: they would be under a pixel.
+ * 3500, phone 1700). No trees above 20 km (032 QA, was 10 km): smaller ones
+ * would be under a pixel.
  */
-const MAX_TREE_SIDE_METERS = 10_000;
+const MAX_TREE_SIDE_METERS = 20_000;
 
 /** mulberry32: small seeded PRNG, so a story gets the same forest every time. */
 function rng(seed: number): () => number {

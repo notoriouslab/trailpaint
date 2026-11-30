@@ -31,8 +31,9 @@ describe('placeTrees (D9)', () => {
     expect(placeTrees(mask(() => [0, 0]), SIZE, 5000, 2500, 1)).toEqual([]);
   });
 
-  it('places nothing above 10 km (trees would be under a pixel)', () => {
-    expect(placeTrees(allWood, SIZE, 11_000, 2500, 1)).toEqual([]);
+  it('places nothing above 20 km (trees would be under a pixel)', () => {
+    expect(placeTrees(allWood, SIZE, 21_000, 2500, 1)).toEqual([]);
+    expect(placeTrees(allWood, SIZE, 19_000, 2500, 1).length).toBeGreaterThan(0);
   });
 
   it('is deterministic for the same seed and differs for another', () => {
