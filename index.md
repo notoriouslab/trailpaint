@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.11.0
+Version: 1.12.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -141,9 +141,22 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
 
+## v1.12.0 Spot Tags in 3D (2026-11)
+
+Every spot in the 3D view now stands on a slim pole topped with a tag that shows its number and the icon chosen in the editor. 立體視角的每個景點立起一根細竿，竿頂標籤並排顯示編號與編輯器選的圖示。
+
+- Poles sit on a small translucent base; buildings and trees around each spot are cleared so the pole stays visible. 竿子立在半透明小底座上，周圍的建築與樹會讓開。
+- Spots on hidden routes get no pole. 隱藏路線上的景點不立竿。
+- Woods are 30 % sparser than in v1.11.0. 樹林比 v1.11.0 疏三成。
+- Trees and large buildings now also appear on blocks up to 20 km wide (was 10 km), so city walks such as London get their landmarks. 地塊 20 公里內都會長樹與大型建築（原為 10 公里），倫敦這類城市路線也看得到地標。
+
 ## v1.11.0 Richer 3D View (2026-11)
 
-The 3D view now draws roads, footpaths and rivers from OpenStreetMap as fine lines on the terrain, inks the shorelines and adds hand-drawn ripples on open water. 立體視角畫上道路、步道與河流細線，水岸描墨線、水面加手繪波紋。When a spot is selected or playback moves on, the camera glides to it and zooms in; opening the 3D view starts with a short turn. 選取或播放到景點時鏡頭平滑移過去並放大，剛進入立體視角時會先轉一小段。Any drag or tap hands the camera back, and the motion is skipped when the system asks for reduced motion. Towns now rise as small cream blocks from OpenStreetMap building footprints and heights (two storeys where no height is known), and a new button switches the light between daylight, misty morning and dusk. 城鎮依 OpenStreetMap 建築輪廓長出米白小方塊（無高度資料當 2 層樓），並可切換白天、清晨薄霧、黃昏三種光線；路線被建築或山擋住的段落會以淡虛線透出。
+- Roads, footpaths and rivers from OpenStreetMap drawn as fine lines; shorelines inked, open water rippled. 道路、步道與河流細線，水岸墨線與水面波紋。
+- The camera glides to the selected or playing spot; the view opens with a short turn. Any drag hands the camera back; no motion under reduced-motion settings. 鏡頭跟著景點移動，進場先轉一小段；拖曳即交還，系統要求減少動態時不播動畫。
+- Buildings rise as cream blocks from OpenStreetMap footprints and heights (two storeys where unknown). 建築依 OSM 輪廓與高度長出米白方塊，無高度資料當 2 層樓。
+- A light button switches daylight, misty morning and dusk. 光線鈕切換白天、清晨薄霧、黃昏。
+- Route segments hidden behind buildings or hills show as a faint dashed line. 被建築或山擋住的路線以淡虛線透出。
 
 ## v1.10.0 3D Diorama View (2026-11)
 

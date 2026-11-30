@@ -4,7 +4,7 @@
 
 > **Hand-drawn trail map maker** — turn a journey into an illustrated map that tells its story. No backend, installable PWA, auto-detected trilingual UI.
 
-[![Version](https://img.shields.io/badge/version-1.11.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.12.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -100,8 +100,17 @@ Three curated sections:
 
 ## Story Player: maps that tell stories
 
-**[Story Player](https://trailpaint.org/app/player/)** turns a static map into a guided tour: fly-to animations, photo cards, background music, and fullscreen mode — built for exhibitions, classrooms, and web embeds. Tap 3D to set the route on a rotatable hand-drawn terrain block with trees grown from woodland data, roads, rivers, inked shorelines and little building blocks, lit as daylight, misty morning or dusk; during playback the camera glides to each spot.
+**[Story Player](https://trailpaint.org/app/player/)** turns a finished map into a guided tour — built for exhibitions, classrooms and web embeds.
 
+| Flat | 3D |
+|---|---|
+| ![Jiufen to Jinguashi — flat map in the editor](./examples/player-jiufen-2d.jpg) | ![Jiufen to Jinguashi — 3D view](./examples/player-jiufen-3d.jpg) |
+| ![Daan Forest Park — flat map](./examples/player-daanpark-2d.jpg) | ![Daan Forest Park — 3D view](./examples/player-daanpark-3d.jpg) |
+
+<sub>Top: Jiufen Old Street to Jinguashi — the flat map in the editor, and the valley after tapping 3D in the player. Bottom: Daan Forest Park, each spot's pole topped with its number and icon.</sub>
+
+- **▶ Auto tour** — flies from spot to spot with photos, cards, background music and fullscreen
+- **🧊 3D view** — the route on a rotatable hand-drawn terrain block with woods, rivers and buildings grown from open data, and a slim pole at each spot topped with its number and icon; lit as daylight, misty morning or dusk
 - **⏱ Era slider** — drag to cross-fade historical basemaps (16 overlays: seven Chinese dynasties from Han to Qing and eight Taiwan maps from 1897 to 1993 by Academia Sinica, plus Roman Empire AD 200) while spots fade by era
 - **📚 Compilations** — bundle story chapters into one player, ordered by narrative or by global chronology
 - **📮 Postcards** — one-tap 1080×1080 square per spot (map + spot card + era stamp)
@@ -115,7 +124,6 @@ Featured story maps ([all →](https://trailpaint.org/stories/)):
 - **Yu Yonghe's 1697 Journey** — a sulfur expedition across Qing-era Taiwan
 - **Da'an Forest Park** — one Taipei block across a century: rice fields, a 1932 park plan, military villages, then a forest park; drag the slider to change era ([Taiwan Century](https://trailpaint.org/taiwan/))
 
-![Story Player — auto tour](./examples/trailpaint-02.jpg)
 
 For churches there's a dedicated [`/church/`](https://trailpaint.org/church/) landing page (Sunday school, bulletin, devotional embeds).
 

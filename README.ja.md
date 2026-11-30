@@ -4,7 +4,7 @@
 
 > **手描き風ルートマップ作成ツール** — 旅をひとつの物語る地図に。バックエンド不要、PWA インストール対応、三言語自動判定。
 
-[![Version](https://img.shields.io/badge/version-1.11.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.12.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -90,8 +90,17 @@ GPS 付きで撮影 → ドラッグ＆ドロップ → 座標・時系列・逆
 
 ## Story Player：地図が物語る
 
-**[Story Player](https://trailpaint.org/app/player/)** は静的な地図を自動ツアーに変えます：fly-to アニメーション、写真カード、BGM、フルスクリーン — 展示・授業・ウェブ埋め込みに。「立体」ボタンでルートを回転できる手描き地形ブロックに載せ、森林には木が自動で生え、道路・川・水辺の線と建物のブロックも描かれ、昼・朝もや・夕暮れの光を切り替えられます。再生中はカメラが各スポットへ移動します。
+**[Story Player](https://trailpaint.org/app/player/)** は描いた地図を自動ツアーに変えます — 展示・授業・ウェブ埋め込みに。
 
+| 平面 | 立体 |
+|---|---|
+| ![九份老街から金瓜石 — エディタの平面地図](./examples/player-jiufen-2d.jpg) | ![九份老街から金瓜石 — 立体](./examples/player-jiufen-3d.jpg) |
+| ![大安森林公園 — 平面](./examples/player-daanpark-2d.jpg) | ![大安森林公園 — 立体](./examples/player-daanpark-3d.jpg) |
+
+<sub>上：九份老街から金瓜石。左はエディタの平面地図、右はプレイヤーで「立体」を押した谷。下：大安森林公園、各スポットのポールに番号とアイコン。</sub>
+
+- **▶ 自動ツアー** — スポットを順に飛び、写真・カード・BGM・フルスクリーン
+- **🧊 立体ビュー** — 回転できる手描き地形にルートを載せ、森・川・建物を自動で描き、各スポットに番号とアイコン付きの細いポールを立てる；昼・朝もや・夕暮れの光
 - **⏱ 年代スライダー** — ドラッグで歴史地図をクロスフェード切替（全 16 種：中央研究院の中国七王朝（前漢〜清）と台湾歴史地図 1897〜1993 の 8 枚、ローマ帝国 AD 200）、スポットも年代で明滅
 - **📚 コンピレーション** — 複数の物語を 1 つのプレイヤーに束ね、物語順・年代順で再生
 - **📮 ポストカード** — スポットごとにワンタップで 1080×1080 の正方形画像（地図 + カード + 年代スタンプ）
@@ -104,7 +113,6 @@ GPS 付きで撮影 → ドラッグ＆ドロップ → 座標・時系列・逆
 - **シルクロード 2000 年** — 張騫 → 玄奘 → マルコ・ポーロ、同じ回廊の三つの足跡
 - **裨海紀遊** — 郁永河の 1697 年台湾硫黄採取の旅、清代・日本統治期の地図と共に
 
-![Story Player — 自動ツアー](./examples/trailpaint-02.jpg)
 
 教会向けには [`/church/`](https://trailpaint.org/church/) ランディングページ（日曜学校・週報・ディボーション埋め込み例）。
 

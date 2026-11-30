@@ -4,7 +4,7 @@
 
 > **手繪風路線地圖工具** — 把一趟旅程變成一張會說故事的插畫地圖。零後端、PWA 可裝機、三語自動偵測。
 
-[![Version](https://img.shields.io/badge/version-1.11.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.12.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
@@ -100,8 +100,17 @@ TrailPaint 的使用節奏是三步：**先收集，再編輯，最後分享**�
 
 ## Story Player：讓地圖說故事
 
-**[Story Player](https://trailpaint.org/app/player/)** 把靜態地圖變成自動導覽：逐點 fly-to、照片與說明卡展示、背景音樂、全螢幕模式，適合展場、教學投影與網頁嵌入。按「立體」可把路線放上可旋轉的手繪地形方塊，林地自動長樹，畫出道路、河流、水岸與建築方塊，可切換白天、清晨薄霧、黃昏光線，播放時鏡頭跟著景點走。
+**[Story Player](https://trailpaint.org/app/player/)** 把畫好的地圖變成自動導覽，適合展場、教學投影與網頁嵌入。
 
+| 平面 | 立體 |
+|---|---|
+| ![九份老街到金瓜石 — 編輯器平面](./examples/player-jiufen-2d.jpg) | ![九份老街到金瓜石 — 立體](./examples/player-jiufen-3d.jpg) |
+| ![大安森林公園 — 平面](./examples/player-daanpark-2d.jpg) | ![大安森林公園 — 立體](./examples/player-daanpark-3d.jpg) |
+
+<sub>上：九份老街到金瓜石，左邊是編輯器裡的平面地圖，右邊是播放器按「立體」後的山谷。下：大安森林公園，景點竿頂標籤顯示編號與圖示。</sub>
+
+- **▶ 自動導覽** — 逐點飛過去，照片、說明卡、背景音樂與全螢幕
+- **🧊 立體視角** — 路線放上可旋轉的手繪地形，樹林、河流、建築自動長出，每個景點立一根竿子標上編號與圖示；可切白天、清晨薄霧、黃昏
 - **⏱ 年代滑桿** — 拖動即 cross-fade 切換歷史底圖（16 張：中研院中國七朝（西漢至清）、臺灣百年歷史地圖 1897 至 1993 共 8 張、AD 200 羅馬），景點依年代漸隱
 - **📚 合輯** — 多個故事段落綁成一個播放器，可依故事順序或跨故事年代排序
 - **📮 明信片** — 每個景點一鍵生成 1080×1080 方圖（地圖 + 景點卡 + 年代印章）
@@ -115,7 +124,6 @@ TrailPaint 的使用節奏是三步：**先收集，再編輯，最後分享**�
 - **裨海紀遊** — 郁永河 1697 台灣採硫之旅，疊清代與日治歷史地圖
 - **大安森林公園** — 一個街廓的百年：稻田、七號公園預定地、眷村到森林公園，拉時間軸就換年代（[台灣百年](https://trailpaint.org/taiwan/)）
 
-![Story Player — 自動導覽](./examples/trailpaint-02.jpg)
 
 教會場景另有 [`/church/`](https://trailpaint.org/church/) 落地頁（主日學、週報、靈修嵌入示範）。
 
