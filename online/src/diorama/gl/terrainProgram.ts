@@ -17,6 +17,8 @@ const WATER = '#a9c8d4';
 const WALL = '#b89a74';
 const ROAD = '#8a7d6b';
 const RIVER = '#7fa6b8';
+// 033 D6: rail ink, darker than roads
+const RAIL = '#3b3632';
 
 const VS = `#version 300 es
 in vec3 aPos;
@@ -56,6 +58,7 @@ const vec3 WALL = ${glVec3(WALL)};
 const vec3 INK = ${glVec3(RELIEF_INK)};
 const vec3 ROAD = ${glVec3(ROAD)};
 const vec3 RIVER = ${glVec3(RIVER)};
+const vec3 RAIL = ${glVec3(RAIL)};
 
 // 1 on a 1 px wide line where x crosses an integer, 0 elsewhere. The
 // derivative w = fwidth(x) is taken by the caller outside any branch:
@@ -108,7 +111,7 @@ void main() {
   float ft = fwidth(t);
   // mipmapped and filtered lookups, like derivatives, stay outside branches
   vec4 m = texture(uMask, uv);
-  vec2 lines = texture(uLines, uv).rg;
+  vec3 lines = texture(uLines, uv).rgb;
   float fw = fwidth(m.r);
   float wRipple = fwidth(uv.y * 80.0);
   vec3 col;
@@ -126,6 +129,7 @@ void main() {
     if (m.r > 0.9) col = mix(col, RIVER, ripple(uv, wRipple) * 0.5);
     col = mix(col, RIVER, lines.g * 0.8);
     col = mix(col, ROAD, lines.r * 0.55);
+    col = mix(col, RAIL, lines.b * 0.75);
     // shoreline: where the filtered water mask crosses one half
     float shore = fw > 0.0 ? 1.0 - clamp(abs(m.r - 0.5) / fw, 0.0, 1.0) : 0.0;
     ink = shore * 0.6;
@@ -202,13 +206,13 @@ export class TerrainProgram {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    // roads (R) and rivers (G), same orientation as the mask; mipmapped so
+    // roads (R), rivers (G) and rail (B, 033 D6), same orientation as the mask; mipmapped so
     // thin lines do not shimmer when the whole block is on screen
     this.lineTexture = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.lineTexture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const ls = lines ? lineSize : 1;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, ls, ls, 0, gl.RG, gl.UNSIGNED_BYTE, lines ?? new Uint8Array([0, 0]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, ls, ls, 0, gl.RGB, gl.UNSIGNED_BYTE, lines ?? new Uint8Array([0, 0, 0]));
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);

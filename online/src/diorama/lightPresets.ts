@@ -51,10 +51,10 @@ export function nextLight(id: LightId): LightId {
 
 export const LIGHT_PREF_KEY = 'tp.dioramaLight';
 
-type PrefStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type PrefStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Reading `localStorage` itself can throw (blocked site data). */
-function defaultStorage(): PrefStorage | null {
+export function defaultStorage(): PrefStorage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

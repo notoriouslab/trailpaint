@@ -156,6 +156,82 @@
   background: #fef3d8;
 }
 
+/* 033 D5: place-name switch under the light switch */
+.diorama__labels-toggle {
+  position: absolute;
+  top: 148px;
+  right: 10px;
+  z-index: 800;
+  min-width: 38px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  background: #fff;
+  font: italic bold 14px Georgia, 'Times New Roman', serif;
+  color: #5c4a3a;
+  cursor: pointer;
+}
+
+.diorama__labels-toggle:hover {
+  background: #fef3d8;
+}
+
+.diorama__labels-toggle--off {
+  color: rgba(92, 74, 58, 0.35);
+  text-decoration: line-through;
+}
+
+/* 033 D4: place names and peaks, under the spot tags, never catching clicks */
+.diorama__labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.diorama__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #3f3024;
+  font-family: Georgia, 'Noto Serif TC', serif;
+  /* 033 QA: a thin paper outline plus glow, readable over pale roofs */
+  text-shadow: -1px 0 #fef9e7, 1px 0 #fef9e7, 0 -1px #fef9e7, 0 1px #fef9e7, 0 0 4px #fef9e7, 0 0 6px #fef9e7;
+  will-change: transform;
+  transform: translate(-9999px, -9999px);
+}
+
+.diorama__label--place-l,
+.diorama__label--place-m,
+.diorama__label--place-s {
+  opacity: 0.9;
+  letter-spacing: 0.12em;
+}
+
+.diorama__label--place-l {
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.diorama__label--place-m {
+  font-size: 13px;
+}
+
+.diorama__label--place-s {
+  font-size: 11px;
+}
+
+.diorama__label--peak {
+  /* 033 QA: wide enough that the elevation is not cut off */
+  max-width: 18em;
+  font-size: 12px;
+  font-weight: bold;
+}
+
 .diorama--morning {
   background: radial-gradient(ellipse at 50% 40%, #f3f5f1 0%, #dfe4dc 100%);
 }

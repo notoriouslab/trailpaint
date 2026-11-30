@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EraMode, Project, Spot } from '../core/models/types';
 import { eraOpacity, eraVisible } from '../map/eraFade';
 import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
-import { PROTOMAPS_KEY } from '../map/basemaps';
+import { PROTOMAPS_KEY, PROTOMAPS_LANG } from '../map/basemaps';
 import { makeFetchPixels } from '../map/terrain/computeTile';
 import { TILE_SIZE } from '../core/terrain/elevationSource';
 import { t } from '../i18n';
@@ -38,6 +38,8 @@ import { MarkerProgram, type MarkerInstance } from './gl/markerProgram';
 import { getIcon } from '../core/icons';
 import type { SceneLight } from './gl/light';
 import { lightUniforms, nextLight, readLightPref, writeLightPref, type LightId } from './lightPresets';
+import { readLabelPref, writeLabelPref } from './labelPref';
+import { overlaps, type Rect } from './labels';
 import './diorama.css';
 
 export interface DioramaProps {
@@ -97,6 +99,9 @@ function DioramaInner({
 }: DioramaProps & { onRetry(): void; introDoneRef: { current: boolean } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pinRefs = useRef(new Map<number, HTMLDivElement>());
+  const labelRefs = useRef(new Map<number, HTMLDivElement>());
+  // 033 D4: tag and label sizes, measured when React attaches the element (never in the draw loop)
+  const sizes = useRef(new WeakMap<HTMLElement, { w: number; h: number }>());
   const camRef = useRef<CameraState>(DEFAULT_CAMERA);
   const drawRef = useRef<() => void>(() => {});
   const frameReq = useRef(0);
@@ -118,6 +123,8 @@ function DioramaInner({
   // 031 D4: time of day, remembered in the browser; the ref feeds the draw loop
   const [light, setLight] = useState<LightId>(readLightPref);
   const lightRef = useRef<LightId>('day');
+  // 033 D5: place names and peaks on or off, remembered in the browser
+  const [showLabels, setShowLabels] = useState(readLabelPref);
 
   const requestDraw = useCallback(() => {
     if (frameReq.current) return;
@@ -151,6 +158,7 @@ function DioramaInner({
     loadScene(project, {
       viewportWidth: window.innerWidth, // D7: the device's width decides the phone budget
       protomapsKey: PROTOMAPS_KEY,
+      lang: PROTOMAPS_LANG,
       fetchDemPixels: makeFetchPixels(() => c2d),
       fetchBuffer: async (url) => {
         const res = await fetch(url);
@@ -204,6 +212,12 @@ function DioramaInner({
   }, [scene, pins]);
   // read at draw time: the GL effect can run before the effect that syncs these (G1)
   const markersRef = useRef(markers);
+  const labels = useMemo(() => (scene && showLabels ? scene.labels : []), [scene, showLabels]);
+  const labelsRef = useRef(labels);
+  // inline refs re-run on every render: measure each element once (its text is fixed by its key)
+  const measure = useCallback((el: HTMLElement) => {
+    if (!sizes.current.has(el)) sizes.current.set(el, { w: el.offsetWidth, h: el.offsetHeight });
+  }, []);
 
   /* ── GL ── */
   useEffect(() => {
@@ -273,13 +287,28 @@ function DioramaInner({
       const b = projectPoint([cam.pan[0] + Math.cos(yaw), cam.pan[1] - Math.sin(yaw), mid], m, cssW, cssH);
       pxPerMeter.current = Math.hypot(b[0] - a[0], b[1] - a[1]);
       routes.draw({ matrix: m, viewport: [canvas.width, canvas.height], dpr, pxPerMeter: pxPerMeter.current * dpr });
+      // 033 D4: spot tags always show; peaks, then place names, give way to anything already placed
+      const taken: Rect[] = [];
       for (const pin of pinsRef.current) {
         const el = pinRefs.current.get(pin.index);
         if (!el) continue;
         const [x, y] = projectPoint(pin.anchor, m, cssW, cssH);
         // the tag sits on its pole's top, its number centred over the pole
         el.style.transform = `translate(${x - TAG_SIZE / 2}px, ${y - TAG_SIZE}px)`;
+        taken.push({ x: x - TAG_SIZE / 2, y: y - TAG_SIZE, w: sizes.current.get(el)?.w ?? TAG_SIZE, h: TAG_SIZE });
       }
+      labelsRef.current.forEach((label, k) => {
+        const el = labelRefs.current.get(k);
+        if (!el) return;
+        const [x, y] = projectPoint(label.p, m, cssW, cssH);
+        const { w, h } = sizes.current.get(el) ?? { w: 0, h: 0 };
+        // anchored at its bottom centre
+        const r: Rect = { x: x - w / 2, y: y - h, w, h };
+        const hide = r.x < 0 || r.y < 0 || r.x + w > cssW || r.y + h > cssH || taken.some((t) => overlaps(t, r));
+        el.style.transform = `translate(${r.x}px, ${r.y}px)`;
+        el.style.visibility = hide ? 'hidden' : 'visible';
+        if (!hide) taken.push(r);
+      });
       if (tweening) requestDraw();
     };
 
@@ -316,8 +345,9 @@ function DioramaInner({
   useEffect(() => {
     pinsRef.current = pins;
     markersRef.current = markers;
+    labelsRef.current = labels;
     requestDraw();
-  }, [pins, markers, activeIndex, requestDraw]);
+  }, [pins, markers, labels, activeIndex, requestDraw]);
 
   useEffect(() => {
     lightRef.current = light;
@@ -435,13 +465,32 @@ function DioramaInner({
         }}
       />
 
+      <div className="diorama__labels" aria-hidden="true">
+        {labels.map((label, k) => (
+          <div
+            key={`${k}:${label.text}`}
+            ref={(el) => {
+              if (el) {
+                labelRefs.current.set(k, el);
+                measure(el);
+              } else labelRefs.current.delete(k);
+            }}
+            className={`diorama__label diorama__label--${label.style}`}
+          >
+            {label.text}
+          </div>
+        ))}
+      </div>
+
       <div className="diorama__pins">
         {pins.map((pin) => (
           <div
             key={pin.spot.id}
             ref={(el) => {
-              if (el) pinRefs.current.set(pin.index, el);
-              else pinRefs.current.delete(pin.index);
+              if (el) {
+                pinRefs.current.set(pin.index, el);
+                measure(el);
+              } else pinRefs.current.delete(pin.index);
             }}
             className="diorama__pin"
             style={{ opacity: pin.opacity }}
@@ -494,10 +543,25 @@ function DioramaInner({
         </button>
       )}
 
+      {scene && scene.labels.length > 0 && (
+        <button
+          className={`diorama__labels-toggle${showLabels ? '' : ' diorama__labels-toggle--off'}`}
+          aria-pressed={showLabels}
+          aria-label={t(showLabels ? 'player.diorama.labels.on' : 'player.diorama.labels.off')}
+          title={t(showLabels ? 'player.diorama.labels.on' : 'player.diorama.labels.off')}
+          onClick={() => {
+            writeLabelPref(!showLabels);
+            setShowLabels(!showLabels);
+          }}
+        >
+          Aa
+        </button>
+      )}
+
       {scene && (
         <div className="diorama__attrib">
           Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Terrain Tiles</a> (SRTM, USGS 3DEP, GMTED)
-          {(scene.mask || scene.lines || scene.buildings.length > 0) && ' · © OpenStreetMap contributors, Protomaps'}
+          {(scene.mask || scene.lines || scene.buildings.length > 0 || scene.labels.length > 0) && ' · © OpenStreetMap contributors, Protomaps'}
         </div>
       )}
     </div>

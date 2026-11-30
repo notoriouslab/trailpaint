@@ -797,6 +797,38 @@
   background: #fde68a;
 }
 
+/* 033 D7: nearby OSM places, tap to use name and icon */
+.spot-editor__nearby {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 8px;
+}
+
+.spot-editor__nearby-label {
+  font-size: 12px;
+  color: #8a7d6b;
+}
+
+.spot-editor__nearby-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  font-size: 12px;
+  border: 1px solid #d4a574;
+  border-radius: 999px;
+  background: #fef9e7;
+  color: #5c4a3a;
+  cursor: pointer;
+}
+
+.spot-editor__nearby-chip:hover {
+  background: #fde68a;
+}
+
 /* Photo preview */
 .spot-editor__photo-preview {
   position: relative;

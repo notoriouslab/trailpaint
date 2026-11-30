@@ -49,6 +49,7 @@ describe('loadScene', () => {
     expect(scene!.lines).toBeNull();
     expect(scene!.buildings.length).toBe(0);
     expect(scene!.treeOffsets.length).toBe(0);
+    expect(scene!.labels).toEqual([]);
     expect(scene!.contour.minor).toBe(20);
     const total = progress[0][1];
     expect(urls.length).toBe(total);
@@ -80,7 +81,7 @@ describe('loadScene', () => {
     });
     expect(scene!.mask).toBeNull();
     expect(scene!.lineSize).toBe(2048);
-    expect(scene!.lines!.length).toBe(2048 * 2048 * 2);
+    expect(scene!.lines!.length).toBe(2048 * 2048 * 3);
     expect(scene!.lines!.some((v) => v > 0)).toBe(true);
   });
 
@@ -136,6 +137,33 @@ describe('loadScene', () => {
     hiddenSpot.routes = [...hiddenSpot.routes, { ...hiddenSpot.routes[0], id: 'hidden-route', hidden: true, spotIds: ['model-spot'] }];
     const hidden = (await load(hiddenSpot))!;
     expect(hidden.buildings.length).toBe(7);
+  });
+
+  it('labels place names and peaks from the z15 tiles (033 D1–D4)', async () => {
+    const empty = encodeTile({});
+    const e = dioramaExtent(passion)!;
+    const n = 2 ** 15;
+    const fx = tileX(e.center[1], n), fy = tileY(e.center[0], n);
+    const tx = Math.floor(fx), ty = Math.floor(fy);
+    const px = Math.round((fx - tx) * 4096), py = Math.round((fy - ty) * 4096);
+    const named = encodeTile({
+      places: [{ kind: 'locality', point: [px, py], props: { name: 'Old City', kind_detail: 'city', 'name:zh-Hant': '舊城' } }],
+      pois: [{ kind: 'peak', point: [px + 20, py], props: { name: 'Mount' } }],
+    });
+    const scene = (await loadScene(passion, {
+      viewportWidth: 1280,
+      protomapsKey: 'key',
+      lang: 'zh-Hant',
+      fetchDemPixels: async () => flatTile(100),
+      fetchBuffer: async (url) => (url.includes(`/15/${tx}/${ty}.mvt`) ? named : empty),
+    }))!;
+    const peak = scene.labels.find((l) => l.style === 'peak')!;
+    const place = scene.labels.find((l) => l.style !== 'peak')!;
+    expect(peak.text).toBe('▲ Mount 100 m');
+    expect(peak.p[2]).toBeCloseTo(100 * scene.exag + scene.markerHeight * 0.05);
+    expect(place).toMatchObject({ text: '舊城', style: 'place-l' });
+    expect(place.p[2]).toBeCloseTo(100 * scene.exag + scene.markerHeight * 0.3);
+    expect(place.p[0]).toBeCloseTo(0, -1); // block centre, within ~5 m
   });
 
   it('uses the phone grid on narrow viewports', async () => {

@@ -1,6 +1,9 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Spot } from '../models/types';
-import { ICONS } from '../icons';
+import { getIcon, ICONS } from '../icons';
+import { useProjectStore } from '../store/useProjectStore';
+import { PROTOMAPS_KEY, PROTOMAPS_LANG } from '../../map/basemaps';
+import type { NearbyPoi } from '../utils/nearbyPois';
 import { compressImage } from '../hooks/useImageCompress';
 import { PhotoAttribution } from './PhotoAttribution';
 import { t } from '../../i18n';
@@ -14,6 +17,29 @@ interface SpotEditorProps {
 
 export default function SpotEditor({ spot, onUpdate, onDelete, onClose }: SpotEditorProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // 033 D7: named OSM places near the spot, applied only when tapped. Image
+  // maps have pixel coordinates; a pending spot has no real position yet.
+  const baseMode = useProjectStore((s) => s.baseMode);
+  const apiKey = baseMode === 'map' && !spot.pendingLocation ? PROTOMAPS_KEY : undefined;
+  const [lat, lng] = spot.latlng;
+  const queryKey = `${spot.id}:${lat.toFixed(5)},${lng.toFixed(5)}`;
+  const [nearby, setNearby] = useState<{ key: string; items: NearbyPoi[] }>({ key: '', items: [] });
+  useEffect(() => {
+    if (!apiKey) return;
+    let cancelled = false;
+    import('../utils/nearbyPois')
+      .then((m) => m.nearbyPois([lat, lng], apiKey, PROTOMAPS_LANG))
+      .catch((): NearbyPoi[] => [])
+      .then((items) => {
+        if (!cancelled) setNearby({ key: queryKey, items });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiKey, queryKey, lat, lng]);
+  // results for another spot or position are never shown (no reset inside the effect)
+  const suggestions = apiKey && nearby.key === queryKey ? nearby.items : [];
 
   const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -42,6 +68,23 @@ export default function SpotEditor({ spot, onUpdate, onDelete, onClose }: SpotEd
           onChange={(e) => onUpdate({ title: e.target.value })}
         />
       </label>
+
+      {suggestions.length > 0 && (
+        <div className="spot-editor__nearby">
+          <span className="spot-editor__nearby-label">{t('editor.nearby')}</span>
+          {suggestions.map((p) => (
+            <button
+              key={`${p.name}:${p.iconId}`}
+              type="button"
+              className="spot-editor__nearby-chip"
+              title={p.name}
+              onClick={() => onUpdate({ title: p.name, iconId: p.iconId })}
+            >
+              {getIcon(p.iconId).emoji} {p.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <label className="spot-editor__label">
         {t('editor.desc')}

@@ -50,13 +50,18 @@ function bilinear(data: Float32Array, w: number, h: number, x: number, y: number
   return top * (1 - ty) + bot * ty;
 }
 
-/** Bilinear height at a lat/lng inside the mosaic (pixel centres at +0.5). */
-export function mosaicHeight(m: Mosaic, lat: number, lng: number): number {
+/** A lat/lng in mosaic pixels (pixel (c, r) spans c..c + 1); shared with 033 peakElevation. */
+export function mosaicPixel(m: Mosaic, lat: number, lng: number): [number, number] {
   const n = 2 ** m.z;
   let fx = tileX(lng, n) - m.x0;
   if (fx < 0) fx += n; // block across the antimeridian
-  const fy = tileY(lat, n) - m.y0;
-  return bilinear(m.data, m.width, m.height, fx * TILE_SIZE - 0.5, fy * TILE_SIZE - 0.5);
+  return [fx * TILE_SIZE, (tileY(lat, n) - m.y0) * TILE_SIZE];
+}
+
+/** Bilinear height at a lat/lng inside the mosaic (pixel centres at +0.5). */
+export function mosaicHeight(m: Mosaic, lat: number, lng: number): number {
+  const [px, py] = mosaicPixel(m, lat, lng);
+  return bilinear(m.data, m.width, m.height, px - 0.5, py - 0.5);
 }
 
 /**

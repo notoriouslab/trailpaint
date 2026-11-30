@@ -67,25 +67,40 @@ describe('fetchBuildings (031 D2)', () => {
   const once = () => async (url: string) => (url.includes(`/15/${TX}/${TY}.mvt`) ? tile : empty);
 
   it('keeps whole buildings only, with OSM height or two storeys', async () => {
-    const out = await fetchBuildings(e, 'key', once(), 100);
+    const out = (await fetchBuildings(e, 'key', once(), 100))!.buildings;
     const heights: number[] = [];
-    for (let k = 0; k < out!.length; k += RAW_STRIDE) heights.push(out![k + 5]);
+    for (let k = 0; k < out.length; k += RAW_STRIDE) heights.push(out[k + 5]);
     expect(heights.sort((x, y) => x - y)).toEqual([DEFAULT_HEIGHT, 30]);
   });
 
   it('keeps the largest footprints when over the limit', async () => {
-    const all = await fetchBuildings(e, 'key', once(), 100);
-    const one = await fetchBuildings(e, 'key', once(), 1);
-    expect(one!.length).toBe(RAW_STRIDE);
+    const all = (await fetchBuildings(e, 'key', once(), 100))!.buildings;
+    const one = (await fetchBuildings(e, 'key', once(), 1))!.buildings;
+    expect(one.length).toBe(RAW_STRIDE);
     const area = (a: Float32Array, k: number) => a[k + 2] * a[k + 3];
     let maxArea = 0;
-    for (let k = 0; k < all!.length; k += RAW_STRIDE) maxArea = Math.max(maxArea, area(all!, k));
-    expect(area(one!, 0)).toBeCloseTo(maxArea, 3);
+    for (let k = 0; k < all.length; k += RAW_STRIDE) maxArea = Math.max(maxArea, area(all, k));
+    expect(area(one, 0)).toBeCloseTo(maxArea, 3);
   });
 
   it('returns null when a tile fails and nothing for a large block', async () => {
     expect(await fetchBuildings(e, 'key', async () => { throw new Error('503'); }, 100)).toBeNull();
     const big = await fetchBuildings({ center: [25, 121], sideMeters: 21000 }, 'key', async () => tile, 100);
-    expect(big!.length).toBe(0);
+    expect(big).toEqual({ buildings: new Float32Array(0), places: [], peaks: [] });
+  });
+
+  it('reads place names and peaks from the same tiles (033 D1)', async () => {
+    const withLabels = encodeTile({
+      buildings: [],
+      places: [{ kind: 'neighbourhood', point: [2048, 2048], props: { name: 'Daan', 'name:zh-Hant': '大安' } }],
+      pois: [
+        { kind: 'peak', point: [2100, 2000], props: { name: 'Hill' } },
+        { kind: 'cafe', point: [2000, 2000], props: { name: 'Cafe' } },
+      ],
+    });
+    const out = (await fetchBuildings(e, 'key', async (url) => (url.includes(`/15/${TX}/${TY}.mvt`) ? withLabels : empty), 100, 'zh-Hant'))!;
+    expect(out.places.map((p) => p.name)).toEqual(['大安']);
+    expect(out.peaks.map((p) => p.name)).toEqual(['Hill']);
+    expect(out.places[0].uv[0]).toBeCloseTo(0.5, 2);
   });
 });

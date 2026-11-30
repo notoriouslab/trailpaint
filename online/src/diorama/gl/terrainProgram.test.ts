@@ -6,6 +6,12 @@ describe('terrain fragment shader (030 T4)', () => {
     expect(TERRAIN_FS).toContain('uniform sampler2D uLines;');
   });
 
+  it('reads rail ink from the B channel (033 D6)', () => {
+    expect(TERRAIN_FS).toContain('const vec3 RAIL');
+    expect(TERRAIN_FS).toContain('texture(uLines, uv).rgb');
+    expect(TERRAIN_FS).toContain('lines.b');
+  });
+
   it('takes the sun from a uniform (031 D4)', () => {
     expect(TERRAIN_FS).not.toContain('const vec3 SUN');
     expect(TERRAIN_FS).toContain('uniform vec3 uSun;');

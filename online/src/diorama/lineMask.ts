@@ -1,36 +1,66 @@
 /**
- * 030 D1 — roads and waterways rasterised into one RG texture
- * (R = road ink, G = river ink), sampled by the terrain shader.
+ * 030 D1 — roads and waterways rasterised into one RGB texture
+ * (R = road ink, G = river ink, B = rail ink since 033 D6), sampled by the
+ * terrain shader.
  *
  * Each pixel gets the coverage of its distance to the nearest segment,
  * fading out over one pixel, so the lines are antialiased before mipmapping.
  */
 import type { LineKind, MaskLine } from './landMask';
 
-/** Widths in texture pixels at size 2048; smaller textures scale them down. */
-export const LINE_WIDTH: Record<LineKind, number> = {
-  highway: 5,
-  major_road: 4,
-  minor_road: 2.5,
-  path: 2,
-  river: 4,
-  stream: 2,
-};
+/** Channels per texel: R road, G river, B rail. */
+export const LINE_CHANNELS = 3;
 
-/** Blocks wider than this skip minor roads and paths (D1 thinning). */
+/** Blocks wider than this drop the `thin` kinds (D1 thinning). */
 export const THIN_ABOVE_METERS = 20000;
 
-const PATH_DASH = 6;
-const PATH_PERIOD = 10;
+interface LineSpec {
+  /** Width in texture pixels at size 2048; smaller textures scale it down. */
+  width: number;
+  /** 0 road (R), 1 river (G), 2 rail (B, 033 D6). */
+  channel: number;
+  /** Dropped on blocks wider than THIN_ABOVE_METERS. */
+  thin?: boolean;
+  /** [on, period] in texture pixels; `scaled` ones follow the texture size. */
+  dash?: { on: number; period: number; scaled: boolean };
+  /** 033 D6: cross ties every `period` px, `length` long, `thick` thick (2048 base). */
+  ties?: { period: number; length: number; thick: number };
+}
+
+const TIE = { length: 7, thick: 1.5 };
+
+/** Every line kind's look in one table (033 simplify). */
+export const LINE_SPEC: Record<LineKind, LineSpec> = {
+  highway: { width: 5, channel: 0 },
+  major_road: { width: 4, channel: 0 },
+  minor_road: { width: 2.5, channel: 0, thin: true },
+  // path dashes stay unscaled (030 D1)
+  path: { width: 2, channel: 0, thin: true, dash: { on: 6, period: 10, scaled: false } },
+  river: { width: 4, channel: 1 },
+  stream: { width: 2, channel: 1 },
+  rail: { width: 2.5, channel: 2, ties: { period: 12, ...TIE } },
+  metro: { width: 2, channel: 2, thin: true },
+  funicular: { width: 2, channel: 2, ties: { period: 6, ...TIE } },
+  aerial: { width: 1.5, channel: 2, thin: true, dash: { on: 2, period: 6, scaled: true } },
+};
 
 export function rasterizeLines(lines: MaskLine[], size: number, sideMeters: number): Uint8Array {
-  const out = new Uint8Array(size * size * 2);
+  const out = new Uint8Array(size * size * LINE_CHANNELS);
   const thin = sideMeters > THIN_ABOVE_METERS;
+  const scale = size / 2048;
   for (const line of lines) {
-    if (thin && (line.kind === 'minor_road' || line.kind === 'path')) continue;
-    const channel = line.kind === 'river' || line.kind === 'stream' ? 1 : 0;
-    const half = (LINE_WIDTH[line.kind] * size) / 2048 / 2;
-    const dashed = line.kind === 'path';
+    const spec = LINE_SPEC[line.kind];
+    if (thin && spec.thin) continue;
+    const half = (spec.width * scale) / 2;
+    const dashScale = spec.dash?.scaled ? scale : 1;
+    const dashOn = spec.dash ? spec.dash.on * dashScale : 0;
+    const dashPeriod = spec.dash ? spec.dash.period * dashScale : 0;
+    const tie = spec.ties;
+    const tiePeriod = tie ? tie.period * scale : 0;
+    const tieHalf = tie ? (tie.length * scale) / 2 : 0;
+    const tieThickHalf = tie ? (tie.thick * scale) / 2 : 0;
+    // nothing is inked farther than this from the centre line
+    const reach = Math.max(half, tieHalf) + 0.5;
     const pts = line.points;
     let along = 0; // texture pixels from the start of the line
     for (let k = 0; k + 3 < pts.length; k += 2) {
@@ -40,7 +70,7 @@ export function rasterizeLines(lines: MaskLine[], size: number, sideMeters: numb
       const dx = bx - ax, dy = by - ay;
       const len2 = dx * dx + dy * dy;
       const len = Math.sqrt(len2);
-      const pad = half + 1;
+      const pad = reach + 0.5;
       const c0 = Math.max(0, Math.floor(Math.min(ax, bx) - pad));
       const c1 = Math.min(size - 1, Math.ceil(Math.max(ax, bx) + pad));
       const r0 = Math.max(0, Math.floor(Math.min(ay, by) - pad));
@@ -51,11 +81,19 @@ export function rasterizeLines(lines: MaskLine[], size: number, sideMeters: numb
           const px = c + 0.5;
           // projection onto the segment, clamped to its ends
           const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
-          if (dashed && (along + t * len) % PATH_PERIOD >= PATH_DASH) continue;
+          const s = along + t * len;
+          if (dashPeriod > 0 && s % dashPeriod >= dashOn) continue;
           const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-          const cover = Math.min(1, Math.max(0, half + 0.5 - d));
+          if (d >= reach) continue;
+          let cover = Math.min(1, Math.max(0, half + 0.5 - d));
+          if (tie) {
+            // distance along the line to the nearest tie's centre line
+            const phase = Math.abs((s % tiePeriod) - tiePeriod / 2);
+            const across = Math.min(1, Math.max(0, tieHalf + 0.5 - d));
+            cover = Math.max(cover, Math.min(across, Math.min(1, Math.max(0, tieThickHalf + 0.5 - phase))));
+          }
           if (cover <= 0) continue;
-          const i = (r * size + c) * 2 + channel;
+          const i = (r * size + c) * LINE_CHANNELS + spec.channel;
           const v = Math.round(cover * 255);
           if (v > out[i]) out[i] = v;
         }

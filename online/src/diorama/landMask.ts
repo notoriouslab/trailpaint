@@ -10,6 +10,8 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { toBlockUV, type DioramaExtent } from './extent';
 import { coveringTiles, tilePointToLatLng } from './tiles';
+import { protomapsTileUrl } from '../map/protomapsUrl';
+import { readLabelPoints, type LabelPoint } from './labelPoints';
 
 export type LandKind = 'water' | 'wood';
 
@@ -19,8 +21,18 @@ export interface MaskPolygon {
   rings: number[][];
 }
 
-/** 030 D1: road and waterway lines drawn into the line texture. */
-export type LineKind = 'highway' | 'major_road' | 'minor_road' | 'path' | 'river' | 'stream';
+/** 030 D1: road and waterway lines drawn into the line texture; rail kinds since 033 D6. */
+export type LineKind =
+  | 'highway'
+  | 'major_road'
+  | 'minor_road'
+  | 'path'
+  | 'river'
+  | 'stream'
+  | 'rail'
+  | 'metro'
+  | 'funicular'
+  | 'aerial';
 
 /** One polyline in block coordinates, flat [u0, v0, u1, v1, …]. */
 export interface MaskLine {
@@ -31,6 +43,9 @@ export interface MaskLine {
 export interface LandFeatures {
   polygons: MaskPolygon[];
   lines: MaskLine[];
+  /** 033 D1: filled only with `withLabels` (blocks above 20 km). */
+  places: LabelPoint[];
+  peaks: LabelPoint[];
 }
 
 const WOOD_KINDS = new Set(['wood', 'forest', 'nature_reserve', 'park']);
@@ -43,10 +58,30 @@ export function classifyFeature(layerName: string, props: Record<string, unknown
 
 const ROAD_KINDS = new Set<LineKind>(['highway', 'major_road', 'minor_road', 'path']);
 
+/**
+ * 033 D6: rail kind_detail → line kind. Only running track: QA found
+ * disused lines (Jinguashi) and yard, depot, ventilation_shaft, approved,
+ * terminal_site (London) under kind = rail; those are skipped.
+ */
+const RAIL_DETAIL: Record<string, LineKind> = {
+  rail: 'rail',
+  narrow_gauge: 'rail',
+  preserved: 'rail',
+  subway: 'metro',
+  light_rail: 'metro',
+  monorail: 'metro',
+  tram: 'metro',
+  funicular: 'funicular',
+  cable_car: 'aerial',
+  gondola: 'aerial',
+  chair_lift: 'aerial',
+};
+
 /** Tunnels are skipped: drawn on the surface they would cross mountains. */
 export function classifyLine(layerName: string, props: Record<string, unknown>): LineKind | null {
   if (layerName === 'roads') {
     if (props.is_tunnel === true) return null;
+    if (props.kind === 'rail') return props.kind_detail === undefined ? 'rail' : (RAIL_DETAIL[String(props.kind_detail)] ?? null);
     const kind = String(props.kind) as LineKind;
     return ROAD_KINDS.has(kind) ? kind : null;
   }
@@ -138,23 +173,26 @@ const POLYGON = 3;
 
 /**
  * Water and wood polygons, road and waterway lines of every tile under the
- * block, in block (u, v). Empty lists when the block is too large for any
- * tile zoom; null when any tile fails,
- * so the caller draws terrain only instead of a forest cut off at a tile edge.
+ * block, in block (u, v), plus place names and peaks with `withLabels`.
+ * Empty lists when the block is too large for any tile zoom; null when any
+ * tile fails, so the caller draws terrain only instead of a forest cut off at
+ * a tile edge.
  */
 export async function fetchLandFeatures(
   e: DioramaExtent,
   key: string,
   fetcher: FetchBuffer,
+  lang = 'en',
+  withLabels = false,
 ): Promise<LandFeatures | null> {
   const z = landTileZoom(e);
-  if (z === null) return { polygons: [], lines: [] };
+  if (z === null) return { polygons: [], lines: [], places: [], peaks: [] };
   const tiles = coveringTiles(e, z);
   let buffers: ArrayBuffer[];
   try {
     buffers = await Promise.all(
       tiles.map((t) =>
-        fetcher(`https://api.protomaps.com/tiles/v4/${z}/${t.x}/${t.y}.mvt?key=${encodeURIComponent(key)}`),
+        fetcher(protomapsTileUrl(z, t.x, t.y, key)),
       ),
     );
   } catch {
@@ -162,8 +200,15 @@ export async function fetchLandFeatures(
   }
   const polygons: MaskPolygon[] = [];
   const lines: MaskLine[] = [];
+  const places: LabelPoint[] = [];
+  const peaks: LabelPoint[] = [];
   tiles.forEach((t, ti) => {
     const vt = new VectorTile(new Pbf(buffers[ti]));
+    if (withLabels) {
+      const labels = readLabelPoints(vt, z, t, e, lang);
+      places.push(...labels.places);
+      peaks.push(...labels.peaks);
+    }
     for (const layerName of ['water', 'landuse', 'roads']) {
       const layer = vt.layers[layerName];
       if (!layer) continue;
@@ -184,5 +229,5 @@ export async function fetchLandFeatures(
       }
     }
   });
-  return { polygons, lines };
+  return { polygons, lines, places, peaks };
 }

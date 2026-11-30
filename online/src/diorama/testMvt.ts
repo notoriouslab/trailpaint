@@ -1,6 +1,7 @@
 /**
- * Minimal Mapbox Vector Tile encoder for tests (030 T1): square polygons and
- * polylines in tile coordinates 0..4096, with string, boolean or number properties.
+ * Minimal Mapbox Vector Tile encoder for tests (030 T1): square polygons,
+ * polylines and points (033) in tile coordinates 0..4096, with string,
+ * boolean or number properties.
  */
 import Pbf from 'pbf';
 
@@ -8,12 +9,14 @@ type Prop = string | boolean | number;
 
 export type TestFeature =
   | { kind: string; box: [number, number, number, number]; props?: Record<string, Prop> }
-  | { kind: string; line: Array<[number, number]>; props?: Record<string, Prop> };
+  | { kind: string; line: Array<[number, number]>; props?: Record<string, Prop> }
+  | { kind: string; point: [number, number]; props?: Record<string, Prop> };
 
 const zigzag = (n: number) => (n << 1) ^ (n >> 31);
 const command = (id: number, count: number) => (count << 3) | id;
 
 function geometry(f: TestFeature): number[] {
+  if ('point' in f) return [command(1, 1), zigzag(f.point[0]), zigzag(f.point[1])];
   if ('box' in f) {
     const [x0, y0, x1, y1] = f.box;
     return [
@@ -49,7 +52,7 @@ export function encodeTile(layers: Record<string, TestFeature[]>): ArrayBuffer {
       feats.forEach((f, i) => {
         p.writeMessage(2, (_f: unknown, q: Pbf) => {
           q.writePackedVarint(2, tags[i]);
-          q.writeVarintField(3, 'box' in f ? 3 : 2); // 3 polygon, 2 linestring
+          q.writeVarintField(3, 'box' in f ? 3 : 'point' in f ? 1 : 2); // 3 polygon, 2 linestring, 1 point
           q.writePackedVarint(4, geometry(f));
         }, null);
       });

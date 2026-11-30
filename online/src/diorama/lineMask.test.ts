@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { LineKind, MaskLine } from './landMask';
-import { rasterizeLines } from './lineMask';
+import { LINE_CHANNELS, rasterizeLines } from './lineMask';
 
 const SMALL = 10000; // block side under the thinning threshold
 
@@ -9,7 +9,7 @@ function horizontal(kind: LineKind, u0 = 0.1, u1 = 0.9, v = 0.5): MaskLine {
 }
 
 /** Channel value at (column, row). */
-const at = (m: Uint8Array, size: number, c: number, r: number, ch = 0) => m[(r * size + c) * 2 + ch];
+const at = (m: Uint8Array, size: number, c: number, r: number, ch = 0) => m[(r * size + c) * LINE_CHANNELS + ch];
 
 describe('rasterizeLines (030 D1)', () => {
   const size = 2048;
@@ -61,7 +61,7 @@ describe('rasterizeLines (030 D1)', () => {
     const row = (v: number) => Math.round(v * size - 0.5);
     const big = rasterizeLines(lines, size, 30000);
     expect(at(big, size, 1024, row(0.2))).toBeGreaterThan(0);
-    expect(big.slice(row(0.5) * size * 2 - size * 20, row(0.8) * size * 2 + size * 20).some((v) => v > 0)).toBe(false);
+    expect(big.slice((row(0.5) - 10) * size * LINE_CHANNELS, (row(0.8) + 10) * size * LINE_CHANNELS).some((v) => v > 0)).toBe(false);
     const small = rasterizeLines(lines, size, SMALL);
     for (const v of [0.2, 0.5, 0.8]) {
       // paths are dashed: look along a stretch of the row
@@ -85,5 +85,67 @@ describe('rasterizeLines (030 D1)', () => {
     };
     expect(Math.abs(coverage(2048) - 5)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(coverage(1024) - 2.5)).toBeLessThanOrEqual(0.5);
+  });
+});
+
+describe('rasterizeLines rail (033 D6)', () => {
+  const size = 2048;
+  const centre = 1024;
+  /** On/off runs along a row, from the first inked pixel, over `n` columns. */
+  const runs = (m: Uint8Array, r: number, ch: number, n = 60) => {
+    let c = 0;
+    while (c < size && at(m, size, c, r, ch) === 0) c++;
+    const out: Array<[boolean, number]> = [];
+    for (let k = c; k < c + n; k++) {
+      const on = at(m, size, k, r, ch) > 0;
+      if (out.length && out[out.length - 1][0] === on) out[out.length - 1][1]++;
+      else out.push([on, 1]);
+    }
+    return out;
+  };
+
+  it('draws rail in B only', () => {
+    const m = rasterizeLines([horizontal('rail')], size, SMALL);
+    expect(at(m, size, 1024, centre, 2)).toBe(255);
+    expect(at(m, size, 1024, centre, 0)).toBe(0);
+    expect(at(m, size, 1024, centre, 1)).toBe(0);
+  });
+
+  it('gives rail cross ties every 12 px that reach past the line, not past 3.5 px', () => {
+    const m = rasterizeLines([horizontal('rail')], size, SMALL);
+    // 3 rows off the centre: outside the 2.5 px line, inside the 7 px ties
+    const ties = runs(m, centre + 3, 2).slice(1, -1);
+    const on = ties.filter(([v]) => v);
+    expect(on.length).toBeGreaterThanOrEqual(3);
+    for (const [v, n] of ties) if (!v) expect(Math.abs(n + 2 - 12)).toBeLessThanOrEqual(2);
+    // 5 rows off: past the tie ends
+    for (let c = 300; c < 1700; c++) expect(at(m, size, c, centre + 5, 2)).toBe(0);
+  });
+
+  it('packs funicular ties twice as close as rail', () => {
+    const m = rasterizeLines([horizontal('funicular')], size, SMALL);
+    const on = runs(m, centre + 3, 2).filter(([v]) => v);
+    expect(on.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('draws metro as a plain line, no ties', () => {
+    const m = rasterizeLines([horizontal('metro')], size, SMALL);
+    expect(at(m, size, 1024, centre, 2)).toBe(255);
+    for (let c = 300; c < 1700; c++) expect(at(m, size, c, centre + 3, 2)).toBe(0);
+  });
+
+  it('dots aerial ropeways 2 on, 4 off', () => {
+    const m = rasterizeLines([horizontal('aerial')], size, SMALL);
+    const inner = runs(m, centre, 2, 40).slice(1, -1);
+    expect(inner.length).toBeGreaterThanOrEqual(4);
+    for (const [v, n] of inner) expect(Math.abs(n - (v ? 2 : 4))).toBeLessThanOrEqual(1);
+  });
+
+  it('drops metro and aerial above 20 km but keeps rail', () => {
+    const lines = [horizontal('rail', 0.1, 0.9, 0.2), horizontal('metro', 0.1, 0.9, 0.5), horizontal('aerial', 0.1, 0.9, 0.8)];
+    const row = (v: number) => Math.round(v * size - 0.5);
+    const big = rasterizeLines(lines, size, 25000);
+    expect(at(big, size, 1024, row(0.2), 2)).toBeGreaterThan(0);
+    expect(big.slice((row(0.5) - 10) * size * LINE_CHANNELS, (row(0.8) + 10) * size * LINE_CHANNELS).some((v) => v > 0)).toBe(false);
   });
 });

@@ -35,6 +35,22 @@ describe('classifyLine (030 D1)', () => {
     expect(classifyLine('roads', { kind: 'major_road', is_bridge: true })).toBe('major_road');
   });
 
+  it('sorts rail by kind_detail, skips tunnels and non-track kinds (033 D6)', () => {
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'rail' })).toBe('rail');
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'narrow_gauge' })).toBe('rail');
+    expect(classifyLine('roads', { kind: 'rail' })).toBe('rail');
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'subway' })).toBe('metro');
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'light_rail' })).toBe('metro');
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'funicular' })).toBe('funicular');
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'cable_car' })).toBe('aerial');
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'subway', is_tunnel: true })).toBeNull();
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'disused' })).toBeNull();
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'abandoned' })).toBeNull();
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'yard' })).toBeNull();
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'ventilation_shaft' })).toBeNull();
+    expect(classifyLine('roads', { kind: 'rail', kind_detail: 'preserved' })).toBe('rail');
+  });
+
   it('maps rivers to river and other waterways to stream', () => {
     expect(classifyLine('water', { kind: 'river' })).toBe('river');
     expect(classifyLine('water', { kind: 'canal' })).toBe('stream');
@@ -173,7 +189,7 @@ describe('fetchLandFeatures', () => {
   it('returns an empty list when the block is too large for any tile zoom', async () => {
     const big: DioramaExtent = { center: [60, 10], sideMeters: 200_000 };
     let called = false;
-    expect(await fetchLandFeatures(big, 'key', async () => { called = true; return new ArrayBuffer(0); })).toEqual({ polygons: [], lines: [] });
+    expect(await fetchLandFeatures(big, 'key', async () => { called = true; return new ArrayBuffer(0); })).toEqual({ polygons: [], lines: [], places: [], peaks: [] });
     expect(called).toBe(false);
   });
 });

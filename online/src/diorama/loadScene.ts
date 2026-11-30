@@ -10,11 +10,12 @@ import { terrariumSource } from '../core/terrain/elevationSource';
 import { smooth3 } from '../core/terrain/relief';
 import { baseZ, dioramaContourInterval, dioramaExtent, exaggeration, gridSize, isNarrowViewport, pickDemZoom, toBlockUV, type DioramaExtent } from './extent';
 import { buildMosaic, heightAtUV, sampleHeights, scenePoint } from './dem';
-import { fetchBuildings, RAW_STRIDE } from './buildings';
+import { buildingTileZoom, fetchBuildings, RAW_STRIDE } from './buildings';
 import { BUILDING_STRIDE } from './gl/buildingProgram';
 import { fetchLandFeatures, rasterizeMask, type FetchBuffer } from './landMask';
 import { rasterizeLines } from './lineMask';
 import { clearAroundSpots, clearTreesAround, markerHeightFor } from './markers';
+import { peakElevation, pickPeaks, pickPlaces, placeStyle, type LabelStyle } from './labels';
 import { hiddenSpotIdsOf } from '../core/utils/hiddenSpots';
 import { coveringTiles } from './tiles';
 import { placeTrees } from './trees';
@@ -25,6 +26,9 @@ export const MASK_SIZE = 512;
 const TREES_DESKTOP = 3500;
 const TREES_PHONE = 1700;
 const SMOOTH_PASSES = 2;
+// 033 D2: place-name cap
+const PLACES_DESKTOP = 8;
+const PLACES_PHONE = 5;
 // 030 D1: road and river texture, halved on phones
 const LINE_SIZE_DESKTOP = 2048;
 const LINE_SIZE_PHONE = 1024;
@@ -44,7 +48,7 @@ export interface Scene {
   zBottom: number;
   contour: { minor: number; major: number };
   mask: Uint8ClampedArray | null;
-  /** lineSize² × 2 (R road, G river), or null without land data. */
+  /** lineSize² × 3 (R road, G river, B rail), or null without land data. */
   lines: Uint8Array | null;
   lineSize: number;
   /** BUILDING_STRIDE floats per building (cx, cy, zBase, w, d, angle, h), scene metres. */
@@ -58,6 +62,15 @@ export interface Scene {
   markerHeight: number;
   /** Top of the highest pole (camera framing), or −Infinity without poles. */
   markerTop: number;
+  /** 033 D4: place names and peaks, anchored above the drawn ground. */
+  labels: SceneLabel[];
+}
+
+export interface SceneLabel {
+  text: string;
+  style: LabelStyle;
+  /** Anchor (bottom centre of the label), scene metres. */
+  p: [number, number, number];
 }
 
 export interface LoadOptions {
@@ -65,6 +78,8 @@ export interface LoadOptions {
   protomapsKey?: string;
   fetchDemPixels: FetchTile;
   fetchBuffer: FetchBuffer;
+  /** Protomaps name language (033 D1), default 'en'. */
+  lang?: string;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -95,8 +110,11 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
       }),
     ),
   );
+  const lang = opts.lang ?? 'en';
+  // 033 D1: labels come with the buildings' tiles up to 20 km, else with the land tiles
+  const labelsFromLand = buildingTileZoom(extent) === null;
   const landP = opts.protomapsKey
-    ? fetchLandFeatures(extent, opts.protomapsKey, opts.fetchBuffer).catch((err: unknown) => {
+    ? fetchLandFeatures(extent, opts.protomapsKey, opts.fetchBuffer, lang, labelsFromLand).catch((err: unknown) => {
         // terrain still renders, just without woods, water and trees
         console.warn('diorama: land features unavailable', err);
         return null;
@@ -104,14 +122,15 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     : Promise.resolve(null);
   const narrow = isNarrowViewport(opts.viewportWidth);
   const buildingsP = opts.protomapsKey
-    ? fetchBuildings(extent, opts.protomapsKey, opts.fetchBuffer, narrow ? BUILDINGS_PHONE : BUILDINGS_DESKTOP).catch(() => null)
+    ? fetchBuildings(extent, opts.protomapsKey, opts.fetchBuffer, narrow ? BUILDINGS_PHONE : BUILDINGS_DESKTOP, lang).catch(() => null)
     : Promise.resolve(null);
   const [grids, land, rawBuildings] = await Promise.all([demP, landP, buildingsP]);
   // terrain still renders, just without buildings
   if (opts.protomapsKey && rawBuildings === null) console.warn('diorama: buildings unavailable');
   if (grids.some((g) => g === null)) return null;
 
-  let heights = sampleHeights(buildMosaic(tiles, grids as Float32Array[], z), extent, grid);
+  const mosaic = buildMosaic(tiles, grids as Float32Array[], z);
+  let heights = sampleHeights(mosaic, extent, grid);
   // 30 m SRTM upsampled onto the grid carries noise and city blocks that the
   // banded shading turns into a pebbled surface (T10 screenshots)
   for (let k = 0; k < SMOOTH_PASSES; k++) heights = smooth3(heights, grid);
@@ -133,7 +152,7 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
 
   // boxes sit on the ground at their centre and reach down one grid cell's
   // height difference, so a box on a slope does not float (031 D2)
-  const raw = rawBuildings ?? new Float32Array(0);
+  const raw = rawBuildings?.buildings ?? new Float32Array(0);
   const count = raw.length / RAW_STRIDE;
   let buildings: Float32Array = new Float32Array(count * BUILDING_STRIDE);
   for (let k = 0; k < count; k++) {
@@ -167,6 +186,22 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
   let markerTop = -Infinity;
   for (const [, , z] of modelSpots) markerTop = Math.max(markerTop, z + markerHeight);
 
+  // 033 D2–D4: text from the raw DEM, anchors on the drawn (smoothed) ground
+  const points = labelsFromLand ? land : rawBuildings;
+  // lift in scene metres, like the poles (markerHeight is not exaggerated)
+  const ground = (uv: [number, number], lift: number): [number, number, number] => {
+    const [x, y, zz] = scenePoint(heights, grid, side, exag, uv[0], uv[1]);
+    return [x, y, zz + lift];
+  };
+  const labels: SceneLabel[] = [
+    ...pickPeaks(points?.peaks ?? [], (p) => peakElevation(mosaic, p.latlng)).map(
+      (k): SceneLabel => ({ text: k.text, style: 'peak', p: ground(k.point.uv, markerHeight * 0.05) }),
+    ),
+    ...pickPlaces(points?.places ?? [], side, narrow ? PLACES_PHONE : PLACES_DESKTOP).map(
+      (pl): SceneLabel => ({ text: pl.name, style: placeStyle(pl), p: ground(pl.uv, markerHeight * 0.3) }),
+    ),
+  ];
+
   return {
     extent,
     grid,
@@ -186,5 +221,6 @@ export async function loadScene(project: Project, opts: LoadOptions): Promise<Sc
     treeHeight: Math.max(27, side * 0.015),
     markerHeight,
     markerTop,
+    labels,
   };
 }

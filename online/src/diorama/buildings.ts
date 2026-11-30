@@ -8,6 +8,8 @@ import Pbf from 'pbf';
 import type { DioramaExtent } from './extent';
 import { tileToUV, type FetchBuffer } from './landMask';
 import { coveringTiles } from './tiles';
+import { protomapsTileUrl } from '../map/protomapsUrl';
+import { readLabelPoints, type LabelPoint } from './labelPoints';
 
 /** Same limit as the trees. 032 QA raised 10 → 20 km so city walks (London: 12 km of route, 16.8 km block) get their landmarks. */
 export const BUILDING_MAX_SIDE = 20000;
@@ -97,26 +99,36 @@ export function orientedBox(ring: number[]): OrientedBox | null {
   return best;
 }
 
+export interface BuildingTiles {
+  /** RAW_STRIDE floats per building. */
+  buildings: Float32Array;
+  /** 033 D1: place names and peaks from the same tiles. */
+  places: LabelPoint[];
+  peaks: LabelPoint[];
+}
+
 /**
  * Boxes of every building under the block: RAW_STRIDE floats each
  * (cx, cy, w, d, angle in scene metres / radians, height in metres, u, v of
- * the centre), largest footprints first, at most `max`. Empty when the block
- * is too large; null when any tile fails, so no half-built town is drawn.
+ * the centre), largest footprints first, at most `max`, plus the tiles'
+ * place names and peaks (033 D1). Empty when the block is too large; null
+ * when any tile fails, so no half-built town is drawn.
  */
 export async function fetchBuildings(
   e: DioramaExtent,
   key: string,
   fetcher: FetchBuffer,
   max: number,
-): Promise<Float32Array | null> {
+  lang = 'en',
+): Promise<BuildingTiles | null> {
   const z = buildingTileZoom(e);
-  if (z === null) return new Float32Array(0);
+  if (z === null) return { buildings: new Float32Array(0), places: [], peaks: [] };
   const tiles = coveringTiles(e, z);
   let buffers: ArrayBuffer[];
   try {
     buffers = await Promise.all(
       tiles.map((t) =>
-        fetcher(`https://api.protomaps.com/tiles/v4/${z}/${t.x}/${t.y}.mvt?key=${encodeURIComponent(key)}`),
+        fetcher(protomapsTileUrl(z, t.x, t.y, key)),
       ),
     );
   } catch {
@@ -124,8 +136,14 @@ export async function fetchBuildings(
   }
   const side = e.sideMeters;
   const boxes: Array<OrientedBox & { height: number }> = [];
+  const places: LabelPoint[] = [];
+  const peaks: LabelPoint[] = [];
   tiles.forEach((t, ti) => {
-    const layer = new VectorTile(new Pbf(buffers[ti])).layers.buildings;
+    const vt = new VectorTile(new Pbf(buffers[ti]));
+    const labels = readLabelPoints(vt, z, t, e, lang);
+    places.push(...labels.places);
+    peaks.push(...labels.peaks);
+    const layer = vt.layers.buildings;
     if (!layer) return;
     for (let i = 0; i < layer.length; i++) {
       const f = layer.feature(i);
@@ -151,5 +169,5 @@ export async function fetchBuildings(
   kept.forEach((b, k) => {
     out.set([b.cx, b.cy, b.w, b.d, b.angle, b.height, b.cx / side + 0.5, 0.5 - b.cy / side], k * RAW_STRIDE);
   });
-  return out;
+  return { buildings: out, places, peaks };
 }
