@@ -50,6 +50,9 @@ export const TAG_STYLE = {
   numMin: 17,
   iconPad: [1, 5] as const,
   shadow: 'rgba(0, 0, 0, 0.18)',
+  /** 035: .diorama__lead, the line from a pushed-up tag down to its pole. */
+  lead: 'rgba(124, 58, 14, 0.8)',
+  leadWidth: 1.5,
 };
 
 /** The look of .diorama__label (diorama.css); captureStyle.test.ts keeps the two in step. */
@@ -69,9 +72,10 @@ export const LABEL_STYLE = {
 };
 const LINE_HEIGHT = 1.2;
 
-/** Width of a spot tag: border, number ring (at least 17), icon with its padding. */
+/** Width of a spot tag: border, number ring (at least 17), icon with its padding (none without an icon, 035 D7). */
 export function tagWidth(numW: number, iconW: number): number {
-  return TAG_STYLE.border * 2 + Math.max(TAG_STYLE.numMin, numW) + iconW + TAG_STYLE.iconPad[0] + TAG_STYLE.iconPad[1];
+  const icon = iconW > 0 ? iconW + TAG_STYLE.iconPad[0] + TAG_STYLE.iconPad[1] : 0;
+  return TAG_STYLE.border * 2 + Math.max(TAG_STYLE.numMin, numW) + icon;
 }
 
 /** `text` cut with "…" so it fits `maxW` (CSS text-overflow: ellipsis). */
@@ -101,9 +105,12 @@ interface LabelBox {
 interface TagBox {
   pin: ScenePin;
   num: string;
+  /** '' for the default 📍 (035 D7). */
   icon: string;
   numW: number;
   w: number;
+  /** Number only (035 D1). */
+  compactW: number;
 }
 
 function measureTags(o: CanvasRenderingContext2D, pins: ScenePin[]): Map<number, TagBox> {
@@ -111,9 +118,11 @@ function measureTags(o: CanvasRenderingContext2D, pins: ScenePin[]): Map<number,
   const out = new Map<number, TagBox>();
   for (const pin of pins) {
     const num = String(pin.spot.num);
-    const icon = getIcon(pin.spot.iconId).emoji;
+    const def = getIcon(pin.spot.iconId);
+    const icon = def.id === 'pin' ? '' : def.emoji;
     const numW = o.measureText(num).width;
-    out.set(pin.index, { pin, num, icon, numW, w: tagWidth(numW, o.measureText(icon).width) });
+    const w = tagWidth(numW, icon ? o.measureText(icon).width : 0);
+    out.set(pin.index, { pin, num, icon, numW, w, compactW: tagWidth(numW, 0) });
   }
   return out;
 }
@@ -160,9 +169,23 @@ function drawLabels(o: CanvasRenderingContext2D, placed: PlacedLabel[], labels: 
 
 function drawTags(o: CanvasRenderingContext2D, placed: PlacedTag[], tags: Map<number, TagBox>, activeIndex: number | null) {
   const { border, numMin, iconPad } = TAG_STYLE;
+  // lead lines first, all of them, so none crosses a tag (the view's .diorama__leads layer)
+  for (const at of placed) {
+    if (at.lift <= 0) continue;
+    o.save();
+    o.globalAlpha = tags.get(at.index)!.pin.opacity;
+    o.strokeStyle = TAG_STYLE.lead;
+    o.lineWidth = TAG_STYLE.leadWidth;
+    o.beginPath();
+    o.moveTo(at.leadX, at.leadY);
+    o.lineTo(at.leadX, at.leadY + at.lift);
+    o.stroke();
+    o.restore();
+  }
   for (const at of placed) {
     const tag = tags.get(at.index)!;
     const active = activeIndex === at.index;
+    const w = at.compact ? tag.compactW : tag.w;
     o.save();
     o.font = TAG_STYLE.font;
     o.globalAlpha = tag.pin.opacity;
@@ -170,14 +193,14 @@ function drawTags(o: CanvasRenderingContext2D, placed: PlacedTag[], tags: Map<nu
     o.shadowBlur = 4;
     o.shadowOffsetY = 1;
     o.beginPath();
-    roundRectPath(o, at.x, at.y, tag.w, TAG_SIZE, TAG_SIZE / 2);
+    roundRectPath(o, at.x, at.y, w, TAG_SIZE, TAG_SIZE / 2);
     o.fillStyle = active ? TAG_STYLE.activeBg : TAG_STYLE.bg;
     o.fill();
     o.shadowColor = 'transparent';
     o.lineWidth = border;
     o.strokeStyle = TAG_STYLE.ink;
     o.beginPath();
-    roundRectPath(o, at.x + border / 2, at.y + border / 2, tag.w - border, TAG_SIZE - border, (TAG_SIZE - border) / 2);
+    roundRectPath(o, at.x + border / 2, at.y + border / 2, w - border, TAG_SIZE - border, (TAG_SIZE - border) / 2);
     o.stroke();
     const numBox = Math.max(numMin, tag.numW);
     const mid = at.y + TAG_SIZE / 2 + 0.5;
@@ -185,9 +208,11 @@ function drawTags(o: CanvasRenderingContext2D, placed: PlacedTag[], tags: Map<nu
     o.fillStyle = active ? TAG_STYLE.activeInk : TAG_STYLE.ink;
     o.textAlign = 'center';
     o.fillText(tag.num, at.x + border + numBox / 2, mid);
-    o.textAlign = 'left';
-    o.font = TAG_STYLE.iconFont;
-    o.fillText(tag.icon, at.x + border + numBox + iconPad[0], mid);
+    if (tag.icon && !at.compact) {
+      o.textAlign = 'left';
+      o.font = TAG_STYLE.iconFont;
+      o.fillText(tag.icon, at.x + border + numBox + iconPad[0], mid);
+    }
     o.restore();
   }
 }
@@ -252,7 +277,15 @@ export function createCapturer(scene: Scene, project: Project): Capturer {
       const tags = measureTags(o, pins);
       const labels = p.showLabels ? scene.labels : [];
       const boxes = measureLabels(o, labels);
-      const placed = placeOverlay(matrix, target, pins, (i) => tags.get(i)!.w, labels, (k) => boxes[k]);
+      const placed = placeOverlay(
+        matrix,
+        target,
+        pins,
+        (i) => ({ full: tags.get(i)!.w, compact: tags.get(i)!.compactW }),
+        labels,
+        (k) => boxes[k],
+        p.activeIndex,
+      );
       drawLabels(o, placed.labels, labels, boxes);
       drawTags(o, placed.tags, tags, p.activeIndex);
 

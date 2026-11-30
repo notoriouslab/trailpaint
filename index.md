@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.14.0
+Version: 1.14.1
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -140,6 +140,15 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.14.1 3D Tags Make Room (2026-11)
+
+Crowded stories no longer pile their 3D tags on top of each other. 立體視角的標籤不再擠成一團。
+
+- When tags meet, they shrink to the number and move up, with a thin line down to their pole. 標籤擠在一起時縮成編號並往上排開，以細線連回竿子。
+- Three or more spots at one place sit in a small grid instead of a tall column. 同一處三個以上的景點排成小格子，不再疊成高柱。
+- Spots with the default 📍 show only their number. 預設 📍 的景點只顯示編號。
+- The same layout applies to the player, image export and postcards. 播放器、匯出圖片與明信片排法一致。
 
 ## v1.14.0 3D Export and Postcards (2026-11)
 

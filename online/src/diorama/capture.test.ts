@@ -6,6 +6,9 @@ describe('tagWidth (034 D3)', () => {
     expect(tagWidth(8, 12)).toBe(3 + 17 + 12 + 6);
     expect(tagWidth(20, 12)).toBe(3 + 20 + 12 + 6);
   });
+  it('drops the icon and its padding when there is no icon (035 D7)', () => {
+    expect(tagWidth(8, 0)).toBe(3 + 17);
+  });
 });
 
 describe('fitText (034 D3)', () => {

@@ -33,7 +33,7 @@ import {
   TAG_SIZE,
 } from './sceneRenderer';
 import { loadDioramaScene } from './sceneSource';
-import { createCapturer } from './capture';
+import { createCapturer, TAG_STYLE } from './capture';
 import type { CapturedMap } from '../core/utils/exportRenderer';
 import './diorama.css';
 
@@ -94,8 +94,11 @@ function DioramaInner({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pinRefs = useRef(new Map<number, HTMLDivElement>());
   const labelRefs = useRef(new Map<number, HTMLDivElement>());
-  // 033 D4: tag and label sizes, measured when React attaches the element (never in the draw loop)
-  const sizes = useRef(new WeakMap<HTMLElement, { w: number; h: number }>());
+  // 035 D5: lead lines live in their own layer, under every tag
+  const leadRefs = useRef(new Map<number, HTMLDivElement>());
+  // 033 D4: tag and label sizes, measured when React attaches the element (never in the draw loop);
+  // 035: a pin also keeps its number-only width
+  const sizes = useRef(new WeakMap<HTMLElement, { w: number; h: number; compact?: number }>());
   const camRef = useRef<CameraState>(DEFAULT_CAMERA);
   const drawRef = useRef<() => void>(() => {});
   const frameReq = useRef(0);
@@ -178,6 +181,14 @@ function DioramaInner({
   const measure = useCallback((el: HTMLElement) => {
     if (!sizes.current.has(el)) sizes.current.set(el, { w: el.offsetWidth, h: el.offsetHeight });
   }, []);
+  // attached before any compact class, so offsetWidth is the full tag
+  const measurePin = useCallback((el: HTMLElement) => {
+    if (sizes.current.has(el)) return;
+    const num = el.querySelector<HTMLElement>('.diorama__tag-num');
+    sizes.current.set(el, { w: el.offsetWidth, h: el.offsetHeight, compact: TAG_STYLE.border * 2 + (num?.offsetWidth ?? 0) });
+  }, []);
+  // read at draw time, like the pins: the GL effect must not rebuild on a new selection
+  const activeRef = useRef(activeIndex);
 
   /* ── GL ── */
   useEffect(() => {
@@ -211,14 +222,28 @@ function DioramaInner({
         matrix,
         target,
         pinsRef.current,
-        (index) => sizeOf(pinRefs.current.get(index))?.w ?? TAG_SIZE,
+        (index) => {
+          const s = sizeOf(pinRefs.current.get(index));
+          return s ? { full: s.w, compact: s.compact ?? s.w } : { full: TAG_SIZE, compact: TAG_SIZE };
+        },
         labelsRef.current,
         (k) => sizeOf(labelRefs.current.get(k)) ?? { w: 0, h: 0 },
+        activeRef.current,
       );
+      const opacity = new Map(pinsRef.current.map((pin) => [pin.index, String(pin.opacity)]));
       // elements not attached yet are skipped; the next draw places them
       for (const tag of placed.tags) {
         const el = pinRefs.current.get(tag.index);
-        if (el) el.style.transform = `translate(${tag.x}px, ${tag.y}px)`;
+        if (el) {
+          el.style.transform = `translate(${tag.x}px, ${tag.y}px)`;
+          el.classList.toggle('diorama__pin--compact', tag.compact);
+        }
+        const lead = leadRefs.current.get(tag.index);
+        if (lead) {
+          lead.style.transform = `translate(${tag.leadX - TAG_STYLE.leadWidth / 2}px, ${tag.leadY}px)`;
+          lead.style.height = `${tag.lift}px`;
+          lead.style.opacity = opacity.get(tag.index) ?? '1';
+        }
       }
       for (const label of placed.labels) {
         const el = labelRefs.current.get(label.k);
@@ -259,6 +284,7 @@ function DioramaInner({
     pinsRef.current = pins;
     markersRef.current = markers;
     labelsRef.current = labels;
+    activeRef.current = activeIndex;
     requestDraw();
   }, [pins, markers, labels, activeIndex, requestDraw]);
 
@@ -426,6 +452,19 @@ function DioramaInner({
         ))}
       </div>
 
+      <div className="diorama__leads" aria-hidden="true">
+        {pins.map((pin) => (
+          <div
+            key={pin.spot.id}
+            ref={(el) => {
+              if (el) leadRefs.current.set(pin.index, el);
+              else leadRefs.current.delete(pin.index);
+            }}
+            className="diorama__lead"
+          />
+        ))}
+      </div>
+
       <div className="diorama__pins">
         {pins.map((pin) => (
           <div
@@ -433,7 +472,7 @@ function DioramaInner({
             ref={(el) => {
               if (el) {
                 pinRefs.current.set(pin.index, el);
-                measure(el);
+                measurePin(el);
               } else pinRefs.current.delete(pin.index);
             }}
             className="diorama__pin"
@@ -445,7 +484,10 @@ function DioramaInner({
           >
             <div className={`diorama__tag${activeIndex === pin.index ? ' diorama__tag--active' : ''}`}>
               <span className="diorama__tag-num">{pin.spot.num}</span>
-              <span className="diorama__tag-icon">{getIcon(pin.spot.iconId).emoji}</span>
+              {/* 035 D7: the default 📍 says nothing, so the tag shows its number only */}
+              {getIcon(pin.spot.iconId).id !== 'pin' && (
+                <span className="diorama__tag-icon">{getIcon(pin.spot.iconId).emoji}</span>
+              )}
             </div>
           </div>
         ))}

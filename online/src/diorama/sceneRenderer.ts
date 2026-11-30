@@ -40,11 +40,21 @@ export interface ScenePin {
   opacity: number;
 }
 
-/** Top-left corner of a spot tag, CSS px. */
+/** A spot tag as placed (035): top-left corner in CSS px, after any lift. */
 export interface PlacedTag {
   index: number;
   x: number;
   y: number;
+  /** Number only: crowded at its pole top (the selected spot never is), or in a grid (D8). */
+  compact: boolean;
+  /**
+   * Length of the lead line this tag draws, CSS px: how far it (or, for a
+   * grid's first member, the whole grid) was pushed up; 0 for no line.
+   */
+  lift: number;
+  /** Top of the lead line: under the number on the pole's axis, or a grid's bottom centre. */
+  leadX: number;
+  leadY: number;
 }
 
 /** Top-left corner of a place or peak label, CSS px. */
@@ -58,6 +68,14 @@ export interface PlacedLabel {
 /** Height of a spot tag (number + icon) in CSS px; matches .diorama__tag (032). */
 export const TAG_SIZE = 20;
 const MIN_PIN_OPACITY = 0.6;
+/** 035 D2: vertical space kept between stacked tags, CSS px. */
+export const TAG_GAP = 2;
+/** 035 D3: the most a tag is pushed up; beyond it (or off the top) it stays at its pole. */
+export const MAX_TAG_LIFT = 140;
+/** 035 D8: pole tops this close (CSS px) form one group; GRID_MIN or more are laid out as a grid. */
+export const CLUSTER_PX = 14;
+export const GRID_MIN = 3;
+export const GRID_COLS = 3;
 
 /** What the camera frames: the block from its base to the top of the tallest tree, roof or pole. */
 export const blockFrame = (scene: Scene): BlockFrame => ({
@@ -87,27 +105,169 @@ export function markersOf(pins: ScenePin[], scene: Scene): MarkerInstance[] {
   return pins.map((pin) => ({ p: pin.p, size: scene.markerHeight, fade: 1 - pin.opacity }));
 }
 
+/** Both widths of a spot tag: with its icon, and number only. */
+export interface TagSize {
+  full: number;
+  compact: number;
+}
+
+/** A box placed as one piece: a single tag, or a group's grid (035 D8). */
+interface Unit {
+  members: number[]; // pin positions in `pins`
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Pole top the lead line goes down to. */
+  poleX: number;
+  poleY: number;
+  grid: boolean;
+}
+
+/** Pin positions grouped by pole tops within CLUSTER_PX of each other (single link). */
+function poleGroups(tops: Array<[number, number]>): number[][] {
+  const root = tops.map((_, k) => k);
+  const find = (k: number): number => (root[k] === k ? k : (root[k] = find(root[k])));
+  for (let a = 0; a < tops.length; a++) {
+    for (let b = a + 1; b < tops.length; b++) {
+      if (Math.hypot(tops[a][0] - tops[b][0], tops[a][1] - tops[b][1]) <= CLUSTER_PX) root[find(a)] = find(b);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  tops.forEach((_, k) => {
+    const r = find(k);
+    groups.set(r, [...(groups.get(r) ?? []), k]);
+  });
+  return [...groups.values()];
+}
+
 /**
- * 033 D4: spot tags always show; peaks, then place names, give way to
+ * 035: spot tags always show. Spots whose pole tops nearly coincide (3 or
+ * more) sit in a number-only grid on their poles (D8). Any other tag that
+ * meets another at its pole top shrinks to its number (D1). Then, nearest
+ * the viewer first and the selected spot's box before all, each box that
+ * still meets one already placed is pushed straight up, at most
+ * MAX_TAG_LIFT (D2, D3). 033 D4: peaks, then place names, give way to
  * anything already placed or falling off the view.
  */
 export function placeOverlay(
   matrix: Float32Array,
   t: RenderTarget,
   pins: ScenePin[],
-  tagWidth: (index: number) => number,
+  tagSize: (index: number) => TagSize,
   labels: SceneLabel[],
   labelSize: (k: number) => { w: number; h: number },
+  activeIndex: number | null,
 ): { tags: PlacedTag[]; labels: PlacedLabel[] } {
   const { cssW, cssH } = t;
-  const taken: Rect[] = [];
-  const tags = pins.map((pin) => {
-    const [x, y] = projectPoint(pin.anchor, matrix, cssW, cssH);
-    // the tag sits on its pole's top, its number centred over the pole
-    const tag = { index: pin.index, x: x - TAG_SIZE / 2, y: y - TAG_SIZE };
-    taken.push({ x: tag.x, y: tag.y, w: tagWidth(pin.index), h: TAG_SIZE });
-    return tag;
-  });
+  const tops = pins.map((pin) => projectPoint(pin.anchor, matrix, cssW, cssH));
+  const sizes = pins.map((pin) => tagSize(pin.index));
+  // the tag sits on its pole's top, its number centred over the pole
+  const fullRect = (k: number): Rect => ({ x: tops[k][0] - TAG_SIZE / 2, y: tops[k][1] - TAG_SIZE, w: sizes[k].full, h: TAG_SIZE });
+
+  const units: Unit[] = [];
+  const cell = new Array<{ x: number; y: number }>(pins.length); // a grid member's offset in its unit
+  const inGrid = new Array<boolean>(pins.length).fill(false);
+  for (const group of poleGroups(tops)) {
+    if (group.length < GRID_MIN) {
+      for (const k of group) units.push({ members: [k], ...fullRect(k), poleX: tops[k][0], poleY: tops[k][1], grid: false });
+      continue;
+    }
+    const members = [...group].sort((a, b) => pins[a].spot.num - pins[b].spot.num || pins[a].index - pins[b].index);
+    const cw = Math.max(...members.map((k) => sizes[k].compact));
+    const cols = Math.min(GRID_COLS, members.length);
+    const rows = Math.ceil(members.length / cols);
+    const w = cols * cw + (cols - 1) * TAG_GAP;
+    const h = rows * TAG_SIZE + (rows - 1) * TAG_GAP;
+    members.forEach((k, n) => {
+      const row = Math.floor(n / cols);
+      const inRow = Math.min(cols, members.length - row * cols);
+      cell[k] = { x: ((cols - inRow) * (cw + TAG_GAP)) / 2 + (n % cols) * (cw + TAG_GAP), y: row * (TAG_SIZE + TAG_GAP) };
+      inGrid[k] = true;
+    });
+    const poleX = members.reduce((a, k) => a + tops[k][0], 0) / members.length;
+    const poleY = members.reduce((a, k) => a + tops[k][1], 0) / members.length;
+    units.push({ members, x: poleX - w / 2, y: poleY - h, w, h, poleX, poleY, grid: true });
+  }
+
+  // D1: a lone tag that meets another at its pole top shows its number only
+  const compact = pins.map(
+    (pin, k) =>
+      inGrid[k] || (pin.index !== activeIndex && pins.some((_, j) => j !== k && overlaps(fullRect(k), fullRect(j)))),
+  );
+  for (const u of units) if (!u.grid) u.w = compact[u.members[0]] ? sizes[u.members[0]].compact : sizes[u.members[0]].full;
+
+  const hasActive = (u: Unit) => u.members.some((k) => pins[k].index === activeIndex);
+  const order = [...units].sort((a, b) => Number(hasActive(b)) - Number(hasActive(a)) || b.y + b.h - (a.y + a.h));
+  // gap only vertically: boxes side by side may touch, stacked ones keep TAG_GAP apart
+  const meets = (a: Unit, y: number, b: Unit) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && y < b.y + b.h + TAG_GAP && b.y < y + a.h + TAG_GAP;
+  const lifted = new Map<Unit, number>();
+  const done: Unit[] = [];
+  /** Lifts u clear of the placed units; false when the cap or the top edge stops it. */
+  const lift = (u: Unit): boolean => {
+    const home = u.y;
+    let y = home;
+    for (;;) {
+      const hit = done.find((b) => meets(u, y, b));
+      if (hit === undefined) break;
+      y = hit.y - u.h - TAG_GAP;
+      if (home - y > MAX_TAG_LIFT || y < 0) return false;
+    }
+    u.y = y;
+    lifted.set(u, home - y);
+    done.push(u);
+    return true;
+  };
+  const finalUnits: Unit[] = [];
+  for (const u of order) {
+    if (lift(u)) {
+      finalUnits.push(u);
+      continue;
+    }
+    if (!u.grid) {
+      lifted.set(u, 0);
+      done.push(u);
+      finalUnits.push(u);
+      continue;
+    }
+    // a grid with no room falls back to its members stacked one by one
+    for (const k of u.members) {
+      const s: Unit = { members: [k], ...fullRect(k), w: sizes[k].compact, poleX: tops[k][0], poleY: tops[k][1], grid: false };
+      if (!lift(s)) {
+        lifted.set(s, 0);
+        done.push(s);
+      }
+      finalUnits.push(s);
+    }
+  }
+
+  const placedTag = new Array<PlacedTag>(pins.length);
+  for (const u of finalUnits) {
+    const up = lifted.get(u)!;
+    u.members.forEach((k, n) => {
+      const x = u.grid ? u.x + cell[k].x : u.x;
+      const y = u.grid ? u.y + cell[k].y : u.y;
+      // a single tag draws its own lead; a grid's first member draws the grid's, from its bottom centre
+      const lead = n === 0;
+      placedTag[k] = {
+        index: pins[k].index,
+        x,
+        y,
+        compact: compact[k],
+        lift: lead ? up : 0,
+        leadX: u.grid ? u.poleX : x + TAG_SIZE / 2,
+        leadY: u.grid ? u.y + u.h : y + TAG_SIZE,
+      };
+    });
+  }
+
+  const taken: Rect[] = placedTag.map((tag, k) => ({
+    x: tag.x,
+    y: tag.y,
+    w: compact[k] ? sizes[k].compact : sizes[k].full,
+    h: TAG_SIZE,
+  }));
   const placed = labels.map((label, k) => {
     const [x, y] = projectPoint(label.p, matrix, cssW, cssH);
     const { w, h } = labelSize(k);
@@ -117,7 +277,7 @@ export function placeOverlay(
     if (!hide) taken.push(r);
     return { k, x: r.x, y: r.y, hide };
   });
-  return { tags, labels: placed };
+  return { tags: placedTag, labels: placed };
 }
 
 export interface SceneRenderer {

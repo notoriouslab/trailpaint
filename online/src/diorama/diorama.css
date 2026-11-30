@@ -20,6 +20,25 @@
   cursor: grabbing;
 }
 
+/* 035 D5: lead lines from a pushed-up tag down to its pole top, under every tag */
+.diorama__leads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.diorama__lead {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.5px;
+  height: 0;
+  background: rgba(124, 58, 14, 0.8);
+  pointer-events: none;
+  will-change: transform;
+  transform: translate(-9999px, -9999px);
+}
+
 .diorama__pins {
   position: absolute;
   inset: 0;
@@ -35,6 +54,18 @@
   will-change: transform;
   /* off screen until the first draw places it (no flash at the corner) */
   transform: translate(-9999px, -9999px);
+}
+
+/* 035 D5: a number-only tag is 20 px; keep 28 px to tap on a phone */
+.diorama__pin::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* 035 D1: crowded tags show their number only */
+.diorama__pin--compact .diorama__tag-icon {
+  display: none;
 }
 
 .diorama__tag {

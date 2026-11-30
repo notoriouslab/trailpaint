@@ -42,6 +42,12 @@ describe('capture styles follow diorama.css (034)', () => {
     // padding: top right bottom left → icon gap left 1, right 5
     const [, right, , left] = rule('.diorama__tag-icon').padding.split(/\s+/).map(px);
     expect([left, right]).toEqual([...TAG_STYLE.iconPad]);
+
+    // 035: the lead line under a pushed-up tag
+    const lead = rule('.diorama__lead');
+    expect(lead.background).toBe(TAG_STYLE.lead);
+    expect(px(lead.width)).toBe(TAG_STYLE.leadWidth);
+    expect(lead['pointer-events']).toBe('none');
   });
 
   it('place names and peaks', () => {
