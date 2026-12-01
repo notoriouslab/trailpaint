@@ -251,12 +251,15 @@ async function handleGet(request, env, ctx) {
   // Sliding TTL: refresh expiration on every cache miss so links that keep
   // getting opened never expire. Edge cache (max-age=3600) caps writes to
   // at most 24/day per link, well under KV's free-tier write quota.
-  ctx.waitUntil(env.SHARE_KV.put(id, raw, { expirationTtl: TTL_SECONDS }));
+  // HEAD (link checkers, uptime monitors) gets the same answer but is not a
+  // view: no TTL refresh, no analytics.
+  const isView = request.method === 'GET';
+  if (isView) ctx.waitUntil(env.SHARE_KV.put(id, raw, { expirationTtl: TTL_SECONDS }));
 
   // Fire-and-forget analytics write. Only fires on cache miss (cache hit returns
   // before reaching here), so counts are a systematic under-estimate of true
   // traffic — but a good trend indicator for observing which shares get reopened.
-  try {
+  if (isView) try {
     env.SHARE_ANALYTICS.writeDataPoint({
       blobs: [id],
       doubles: [1],
@@ -369,7 +372,9 @@ export default {
       return handlePost(request, env);
     }
 
-    if (url.pathname.startsWith('/s/') && request.method === 'GET') {
+    // HEAD answers like GET (the runtime drops the body): some link checkers
+    // and preview fetchers send HEAD first and treat a 404 as a dead link.
+    if (url.pathname.startsWith('/s/') && (request.method === 'GET' || request.method === 'HEAD')) {
       return handleGet(request, env, ctx);
     }
 
