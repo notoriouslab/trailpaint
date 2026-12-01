@@ -6,7 +6,7 @@
 
 免費、開源、免註冊，資料只留在你的瀏覽器。
 
-[![Version](https://img.shields.io/badge/version-1.15.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.16.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%7C%20EN%20%7C%20日本語-green.svg)](https://trailpaint.org/app/)
@@ -93,7 +93,7 @@
 | 形式 | 用途 |
 |------|------|
 | PNG 圖片 | 1:1 / 9:16 / 原始比例，紙感手繪邊框；可選立體視角 |
-| 短網址 | 照片跟著走，分享預覽自動用封面（保存 90 天） |
+| 短網址 | 照片跟著走，分享預覽自動用封面；立體開場的故事用立體封面（保存 90 天） |
 | iframe 嵌入 | WordPress、Notion、Substack 裡的互動播放器 |
 | `.trailpaint` | 完整專案備份 |
 | GeoJSON / KML | geojson.io、Google My Maps、Google Earth（只含地理結構） |

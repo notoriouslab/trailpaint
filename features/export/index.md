@@ -6,7 +6,7 @@ URL: https://trailpaint.org/features/export/
 Parent: https://trailpaint.org/features/
 Language: zh-TW
 
-統一的 ExportWizard 入口，三 tab 分類：圖片、備份、互通。分享連結內建在圖片 tab。
+統一的 ExportWizard 入口，三 tab 分類：圖片、備份、互通分享。分享連結與嵌入碼在互通分享 tab。
 
 ![ExportWizard 圖片 tab 截圖](https://trailpaint.org/examples/export-wizard-image.jpg)
 
@@ -35,7 +35,7 @@ Language: zh-TW
 
 ![匯出視窗選立體：九份金瓜石的手繪地形與景點標籤](https://trailpaint.org/examples/export-wizard-3d.jpg)
 
-## 圖片 Tab — 分享連結 Share Link
+## 互通分享 Tab — 分享連結 Share Link
 
 ![ExportWizard 分享按鈕位置](https://trailpaint.org/examples/export-wizard-backup.jpg)
 
@@ -49,7 +49,9 @@ Language: zh-TW
 **社交媒體預覽**：貼到 LINE / Facebook / Threads / X / Slack 時自動顯示：
 
 - og:title：專案名稱
-- og:image：第一個有照片的景點（無 cover 時 fallback 品牌預覽圖）
+- og:image：第一個有照片的景點（無照片時 fallback 品牌預覽圖）
+
+**立體封面**：分享按鈕上方可勾「故事模式從立體開始」（與編輯器立體預覽是同一個設定）。勾選後預覽圖改成 1200×630 立體封面：中間是立體場景，左欄是故事名稱與景點數、年代、距離或爬升，右欄是第一張景點照片。收到連結的人打開也是立體開場。只在路線範圍適合立體時出現這個選項。
 
 **降級鏈**：後端失敗時自動退回長 hash URL（`/app/#share=...`）。
 

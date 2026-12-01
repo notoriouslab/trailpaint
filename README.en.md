@@ -6,7 +6,7 @@
 
 Free, open source, no sign-up. Your data never leaves your browser.
 
-[![Version](https://img.shields.io/badge/version-1.15.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
+[![Version](https://img.shields.io/badge/version-1.16.0-orange.svg)](https://github.com/notoriouslab/trailpaint/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![PWA Ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](https://trailpaint.org/features/install/)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%7C%20EN%20%7C%20日本語-green.svg)](https://trailpaint.org/app/)
@@ -93,7 +93,7 @@ More in [Story maps](https://trailpaint.org/stories/) and [Taiwan Century](https
 | Format | Use |
 |------|------|
 | PNG image | 1:1 / 9:16 / original, hand-drawn paper frame; optional 3D view |
-| Short link | Photos travel with it; the link preview uses the cover (kept 90 days) |
+| Short link | Photos travel with it; the link preview uses the cover, or a 3D cover for stories that open in 3D (kept 90 days) |
 | iframe embed | An interactive player in WordPress, Notion or Substack |
 | `.trailpaint` | Full project backup |
 | GeoJSON / KML | geojson.io, Google My Maps, Google Earth (geography only) |

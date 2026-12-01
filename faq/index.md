@@ -56,7 +56,7 @@ TrailPaint 路小繪是一個免費、開源的瀏覽器工具，在真實地圖
 
 ### 分享連結的預覽圖是什麼？
 
-分享到 LINE、Facebook、Threads、X、Slack 等平台時，預覽圖是該專案裡第一個有照片的景點。若專案沒有任何照片，會 fallback 到 TrailPaint 的品牌預覽圖。
+分享到 LINE、Facebook、Threads、X、Slack 等平台時，預覽圖是該專案裡第一個有照片的景點。若勾了「故事模式從立體開始」，預覽圖改成立體封面：中間是立體場景，左邊是故事名稱、景點數、年代或距離，右邊是第一張景點照片。若專案沒有任何照片，會 fallback 到 TrailPaint 的品牌預覽圖。
 
 ### Story Player 是什麼？
 

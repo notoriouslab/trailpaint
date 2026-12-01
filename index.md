@@ -3,7 +3,7 @@
 > Hand-drawn style trail map maker. Build routes from photos, maps, or AI prompts, then export as PNG illustration, complete project backup, or GeoJSON / KML interop formats. Free, open-source (GPL-3.0), no account, no backend.
 
 Language: zh-TW / en / ja (auto-detected)
-Version: 1.15.0
+Version: 1.16.0
 License: GPL-3.0
 Source: https://github.com/notoriouslab/trailpaint
 Try it: https://trailpaint.org/app/
@@ -137,6 +137,14 @@ Embed code is one-click copy from Player ⚙ menu — paste into WordPress / Wix
 ### Spot Era Schema (v5)
 
 `Spot.era?: { start: number; end: number }` — calendar years, BC negative, AD positive, range [-3000, 3000]. Drives postcard era stamp + TimeSlider opacity fade. 17 historical segments / 150 spots already tagged: Paul × 3, Galilean ministry × 2, Passion Week × 3, Zhang Qian × 2, Xuanzang × 2, Marco Polo × 2, Wen Tianxiang × 2, Xu Xiake × 1. Modern stories (Taiwan hikes, 19th-century missionaries) stay era-agnostic intentionally — their spots remain visible at any TimeSlider position.
+
+## v1.16.0 3D Share Previews (2026-12)
+
+Share links for stories that open in 3D now show a 3D cover. 立體開場的故事，分享預覽圖改成立體封面。
+
+- The cover puts the 3D scene in the middle, the story name with spot count, years or distance on the left, and the first spot photo on the right. 封面中間是立體場景，左邊是故事名稱與景點數、年代或距離，右邊是第一張景點照片。
+- "Open story mode in 3D" can now also be ticked right above the share button. 「故事模式從立體開始」在分享按鈕上方也能直接勾。
+- Spot photos stored as files now show as link previews instead of the brand image. 以檔案儲存的景點照片也能當分享預覽圖，不再變成品牌預設圖。
 
 ## v1.15.0 Simpler Export, 3D in the Editor (2026-11)
 
