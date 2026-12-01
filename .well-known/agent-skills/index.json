@@ -34,9 +34,9 @@
     {
       "name": "share-link-backend",
       "type": "http-api",
-      "description": "Create a short share URL that round-trips a full TrailPaint project (with photos) via Cloudflare Workers + KV. POST /api/s with { hash, name?, cover? } returns { url, id, expiresAt }. TTL 90 days. See /.well-known/api-catalog.",
+      "description": "Create a short share URL that round-trips a full TrailPaint project (with photos) via Cloudflare Workers + KV. POST /api/s with { hash, name?, cover? } returns { url, id, expiresAt }. Kept 180 days, renewed each time the link is opened. See /.well-known/api-catalog.",
       "url": "https://trailpaint.org/api/s",
-      "sha256": "af2246958e0fff76570d6050873705ebb407e337428f3071b96eaa334d9f13b6"
+      "sha256": "fc4248df246d52ebcfaf71074d8c0be284cb6535c8a0681c0ffc59d1d66586a2"
     }
   ]
 }

@@ -39,7 +39,7 @@ TrailPaint（路小繪）是一個純瀏覽器端的**手繪風路線地圖工�
 - GeoJSON（geojson.io、Mapbox、D3）
 - KML（Google My Maps、Google Earth、Gaia GPS）
 - 純地理結構，不含照片（open data 邊界）
-- 分享連結（Cloudflare Workers + KV 短網址，TTL 90 天，可帶 Open Graph 封面照）
+- 分享連結（Cloudflare Workers + KV 短網址，保存 180 天、每次開啟重新計算，可帶 Open Graph 封面照）
 - Player 嵌入碼（一鍵複製含專案資料的 `<iframe>`）
 
 ## Story Player 故事播放器

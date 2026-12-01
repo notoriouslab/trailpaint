@@ -93,7 +93,7 @@ More in [Story maps](https://trailpaint.org/stories/) and [Taiwan Century](https
 | Format | Use |
 |------|------|
 | PNG image | 1:1 / 9:16 / original, hand-drawn paper frame; optional 3D view |
-| Short link | Photos travel with it; the link preview uses the cover, or a 3D cover for stories that open in 3D (kept 90 days) |
+| Short link | Photos travel with it; the link preview uses the cover, or a 3D cover for stories that open in 3D (kept 180 days, renewed each time it is opened) |
 | iframe embed | An interactive player in WordPress, Notion or Substack |
 | `.trailpaint` | Full project backup |
 | GeoJSON / KML | geojson.io, Google My Maps, Google Earth (geography only) |

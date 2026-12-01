@@ -30,7 +30,7 @@ TrailPaint 路小繪是一個免費、開源的瀏覽器工具，在真實地圖
 - 反向地理編碼（Photon 為主、Nominatim 為備用）— 僅傳送座標
 - 海拔查詢（open-elevation）— 僅傳送座標
 
-只有當主動按「複製分享連結」才會把專案壓縮後送到 trailpaint.org 的 Cloudflare Workers + KV（TTL 90 天）。
+只有當主動按「複製分享連結」才會把專案壓縮後送到 trailpaint.org 的 Cloudflare Workers + KV（保存 180 天，每次有人打開就重新計算）。
 
 ### 如何從照片批次建立景點？
 
@@ -52,7 +52,7 @@ TrailPaint 路小繪是一個免費、開源的瀏覽器工具，在真實地圖
 
 ### 分享連結會過期嗎？
 
-會。後端 share link（`trailpaint.org/s/<id>`）TTL 90 天，90 天後自動失效。想永久保存要用備份功能下載 `.trailpaint` 專案檔，未來可重新匯入或再次產生分享連結。
+會。後端 share link（`trailpaint.org/s/<id>`）保存 180 天，每次有人打開就重新計算；連續 180 天沒人打開才會失效。想永久保存要用備份功能下載 `.trailpaint` 專案檔，未來可重新匯入或再次產生分享連結。
 
 ### 分享連結的預覽圖是什麼？
 

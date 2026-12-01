@@ -54,7 +54,7 @@ Cloudflare Workers Free Tier：**100,000 requests / day**。TrailPaint 目前流
 
 ## `share.worker.js`
 
-**作用**：取代 TinyURL 第三方依賴，為 TrailPaint 提供原生 share link 後端。使用者按「複製分享連結」→ 前端把 project 壓縮成 deflate-base64 hash → POST `/api/s` → Worker 產 12 字元隨機 ID 存進 KV（TTL 90 天）→ 回傳 `https://trailpaint.org/s/:id`。朋友點短網址時 Worker 回 HTML body 內含 `sessionStorage` + `location.replace('/app/?share=ss')`；前端載入後從 sessionStorage 取 hash，交給既有 `decodeShareLink` 復原專案（**含照片**）。
+**作用**：取代 TinyURL 第三方依賴，為 TrailPaint 提供原生 share link 後端。使用者按「複製分享連結」→ 前端把 project 壓縮成 deflate-base64 hash → POST `/api/s` → Worker 產 12 字元隨機 ID 存進 KV（TTL 180 天，每次開啟重新計算）→ 回傳 `https://trailpaint.org/s/:id`。朋友點短網址時 Worker 回 HTML body 內含 `sessionStorage` + `location.replace('/app/?share=ss')`；前端載入後從 sessionStorage 取 hash，交給既有 `decodeShareLink` 復原專案（**含照片**）。
 
 **為什麼重要**：
 - URL hash 架構無法承載照片（LINE / 微信 / Messenger 這類通訊管道 ≥10 KB 就會截斷連結）

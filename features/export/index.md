@@ -43,7 +43,7 @@ Language: zh-TW
 
 1. 前端 deflate 壓縮完整專案（含照片）成 base64 hash
 2. POST 到 `https://trailpaint.org/api/s`（Cloudflare Worker + KV）
-3. Worker 產 12 字元隨機 ID，存 KV（TTL 90 天），回傳 `https://trailpaint.org/s/<id>`
+3. Worker 產 12 字元隨機 ID，存 KV（保存 180 天，每次開啟重新計算），回傳 `https://trailpaint.org/s/<id>`
 4. 複製到剪貼簿；Safari 透過 ClipboardItem + pending promise pattern 突破 user gesture 限制
 
 **社交媒體預覽**：貼到 LINE / Facebook / Threads / X / Slack 時自動顯示：
@@ -66,7 +66,7 @@ Language: zh-TW
 - 音樂 URL 與自動播放設定
 - Schema version（目前 v3），未來版本會自動 migrate
 
-用途：永久備份（不像分享連結 90 天過期）、跨裝置遷移、版本控管（git 追蹤）。
+用途：永久備份（分享連結連續 180 天沒人打開就會失效）、跨裝置遷移、版本控管（git 追蹤）。
 
 ## 互通 Tab — GeoJSON / KML
 

@@ -28,7 +28,7 @@
       { "@type": "Question", "name": "需要註冊帳號嗎？",
         "acceptedAnswer": { "@type": "Answer", "text": "不需要。打開 https://trailpaint.org/app/ 直接使用，專案資料存在瀏覽器 localStorage。分享連結是可選功能（由 Cloudflare Workers + KV 提供短網址），同樣不需登入。" } },
       { "@type": "Question", "name": "資料會上傳到伺服器嗎？",
-        "acceptedAnswer": { "@type": "Answer", "text": "不會上傳編輯資料。TrailPaint 是純前端工具，所有專案資料存在瀏覽器 localStorage。只有地圖圖磚、反向地理編碼（Photon / Nominatim）、海拔查詢等地圖功能會呼叫外部服務，由使用者主動觸發，不含個人資料。只有當使用者主動按「複製分享連結」才會把專案送到 trailpaint.org 的 Cloudflare Workers + KV（TTL 90 天）。" } },
+        "acceptedAnswer": { "@type": "Answer", "text": "不會上傳編輯資料。TrailPaint 是純前端工具，所有專案資料存在瀏覽器 localStorage。只有地圖圖磚、反向地理編碼（Photon / Nominatim）、海拔查詢等地圖功能會呼叫外部服務，由使用者主動觸發，不含個人資料。只有當使用者主動按「複製分享連結」才會把專案送到 trailpaint.org 的 Cloudflare Workers + KV（保存 180 天，每次有人打開就重新計算）。" } },
       { "@type": "Question", "name": "如何從照片批次建立景點？",
         "acceptedAnswer": { "@type": "Answer", "text": "點「匯入」→「匯入照片」→ 選取或拖曳最多 20 張照片（JPEG / HEIC 皆可）。TrailPaint 會讀取 EXIF GPS 座標自動建立景點，無 GPS 的照片會放在「待定位」分組，拖曳即可設定位置。Photon（預設）或 Nominatim 反向地理編碼會自動補上地名作為景點標題。" } },
       { "@type": "Question", "name": "地形資料從哪來、準確嗎？",
@@ -36,7 +36,7 @@
       { "@type": "Question", "name": "支援哪些匯入與匯出格式？",
         "acceptedAnswer": { "@type": "Answer", "text": "匯入：.trailpaint 專案檔、照片 EXIF（JPEG / HEIC）、KML（Google My Maps）、GeoJSON（geojson.io / Google Takeout）、GPX（登山 App）、截圖底圖。匯出：PNG 多比例插畫、.trailpaint 完整備份、GeoJSON / KML 純地理結構（給 Google My Maps、Google Earth、Gaia GPS 用）、分享連結、Player 嵌入 HTML。" } },
       { "@type": "Question", "name": "分享連結會過期嗎？",
-        "acceptedAnswer": { "@type": "Answer", "text": "會。後端 share link（trailpaint.org/s/<id>）TTL 90 天，90 天後自動失效。想永久保存要用備份功能下載 .trailpaint 專案檔，未來可重新匯入或再次產生分享連結。" } },
+        "acceptedAnswer": { "@type": "Answer", "text": "會。後端 share link（trailpaint.org/s/<id>）保存 180 天，每次有人打開就重新計算；連續 180 天沒人打開才會失效。想永久保存要用備份功能下載 .trailpaint 專案檔，未來可重新匯入或再次產生分享連結。" } },
       { "@type": "Question", "name": "分享連結的預覽圖是什麼？",
         "acceptedAnswer": { "@type": "Answer", "text": "分享到 LINE、Facebook、Threads、X、Slack 等平台時，預覽圖是該專案裡第一個有照片的景點。若勾了「故事模式從立體開始」，預覽圖改成立體封面：中間是立體場景，左邊是故事名稱、景點數、年代或距離，右邊是第一張景點照片。若專案沒有任何照片，會 fallback 到 TrailPaint 的品牌預覽圖。" } },
       { "@type": "Question", "name": "Story Player 是什麼？",
@@ -122,7 +122,7 @@
             <li>反向地理編碼（Photon 為主、Nominatim 為備用）— 僅傳送座標</li>
             <li>海拔查詢（open-elevation）— 僅傳送座標</li>
           </ul>
-          <p>只有當主動按「複製分享連結」才會把專案壓縮後送到 trailpaint.org 的 Cloudflare Workers + KV（TTL 90 天）。</p>
+          <p>只有當主動按「複製分享連結」才會把專案壓縮後送到 trailpaint.org 的 Cloudflare Workers + KV（保存 180 天，每次有人打開就重新計算）。</p>
         </div>
       </details>
 
@@ -153,7 +153,7 @@
       <details class="faq-item">
         <summary>分享連結會過期嗎？</summary>
         <div class="faq-body">
-          會。後端 share link（<code>trailpaint.org/s/&lt;id&gt;</code>）TTL 90 天，90 天後自動失效。想永久保存要用備份功能下載 <code>.trailpaint</code> 專案檔，未來可重新匯入或再次產生分享連結。
+          會。後端 share link（<code>trailpaint.org/s/&lt;id&gt;</code>）保存 180 天，每次有人打開就重新計算；連續 180 天沒人打開才會失效。想永久保存要用備份功能下載 <code>.trailpaint</code> 專案檔，未來可重新匯入或再次產生分享連結。
         </div>
       </details>
 

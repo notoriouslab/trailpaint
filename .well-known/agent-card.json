@@ -77,7 +77,7 @@
     {
       "id": "share-link",
       "name": "Generate Share Link",
-      "description": "Generate a short share URL backed by Cloudflare Workers + KV. Recipient opens the link to see the map in TrailPaint. TTL 90 days, with optional Open Graph cover image from the first photo.",
+      "description": "Generate a short share URL backed by Cloudflare Workers + KV. Recipient opens the link to see the map in TrailPaint. Kept 180 days, renewed each time the link is opened, with optional Open Graph cover image from the first photo.",
       "outputModes": ["text/uri-list"],
       "tags": ["share", "link"]
     },
