@@ -1,5 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { compactProject, expandProject } from './shareLink';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+  compactProject,
+  expandProject,
+  createBackendShare,
+  encodeCoverJpeg,
+  withTimeout,
+  photoCover,
+  MAX_COVER_B64,
+} from './shareLink';
 import type { Project, PhotoMeta } from '../models/types';
 
 function mkProject(spots: Project['spots']): Project {
@@ -253,5 +261,93 @@ describe('compactProject — photo files (026)', () => {
   it('still drops an inline photo from the short link', () => {
     const compact = compactProject(mkProject([{ ...baseSpot, photo: 'data:image/jpeg;base64,AAAA' }]));
     expect((compact.s as Record<string, unknown>[])[0]).not.toHaveProperty('p');
+  });
+});
+
+describe('encodeCoverJpeg (038 D4)', () => {
+  const canvas = {} as HTMLCanvasElement;
+  const jpeg = (len: number) => 'data:image/jpeg;base64,' + 'A'.repeat(len);
+
+  it('encodes once when the first quality fits', () => {
+    const encode = vi.fn(() => jpeg(100));
+    expect(encodeCoverJpeg(canvas, encode)).toBe('A'.repeat(100));
+    expect(encode).toHaveBeenCalledTimes(1);
+    expect(encode).toHaveBeenCalledWith(canvas, 0.85);
+  });
+  it('steps down the quality until it fits', () => {
+    const encode = vi.fn((_c: HTMLCanvasElement, q: number) => jpeg(q > 0.8 ? MAX_COVER_B64 + 1 : 10));
+    expect(encodeCoverJpeg(canvas, encode)).toBe('A'.repeat(10));
+    expect(encode.mock.calls.map((c) => c[1])).toEqual([0.85, 0.75]);
+  });
+  it('gives null when no quality fits', () => {
+    const encode = vi.fn(() => jpeg(MAX_COVER_B64 + 1));
+    expect(encodeCoverJpeg(canvas, encode)).toBeNull();
+    expect(encode).toHaveBeenCalledTimes(3);
+  });
+  it('gives null when the browser hands back PNG, and the result is bare base64', () => {
+    expect(encodeCoverJpeg(canvas, () => 'data:image/png;base64,AAAA')).toBeNull();
+    expect(encodeCoverJpeg(canvas, () => 'data:image/jpeg;base64,ab+/9=')).toMatch(/^[A-Za-z0-9+/=]+$/);
+  });
+});
+
+describe('withTimeout (038 D3)', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('passes the value through when it comes first', async () => {
+    await expect(withTimeout(Promise.resolve('x'), 1000)).resolves.toBe('x');
+  });
+  it('gives null once the time runs out', async () => {
+    vi.useFakeTimers();
+    const out = withTimeout(new Promise<string | null>(() => {}), 1000);
+    vi.advanceTimersByTime(1000);
+    await expect(out).resolves.toBeNull();
+  });
+  it('gives null when the promise rejects', async () => {
+    await expect(withTimeout(Promise.reject(new Error('x')), 1000)).resolves.toBeNull();
+  });
+});
+
+describe('createBackendShare cover (038 D4, D5)', () => {
+  const photoB64 = 'UEhPVE8=';
+  const withPhoto = (): Project =>
+    mkProject([{ ...baseSpot, photo: `data:image/jpeg;base64,${photoB64}` }]);
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function sentCover(project: Project, cover?: Promise<string | null>): Promise<unknown> {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ url: 'https://trailpaint.org/s/abcdefghijkl' })));
+    vi.stubGlobal('fetch', fetchMock);
+    await createBackendShare(project, cover);
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    return JSON.parse(init.body as string).cover;
+  }
+
+  it('sends the given cover', async () => {
+    expect(await sentCover(withPhoto(), Promise.resolve('M0Q='))).toBe('M0Q=');
+  });
+  it('falls back to the first spot photo when the cover is null or rejects', async () => {
+    expect(await sentCover(withPhoto(), Promise.resolve(null))).toBe(photoB64);
+    expect(await sentCover(withPhoto(), Promise.reject(new Error('x')))).toBe(photoB64);
+  });
+  it('sends the spot photo when no cover is given (unchanged)', async () => {
+    expect(await sentCover(withPhoto())).toBe(photoB64);
+  });
+  it('leaves the cover out when hash plus cover would pass the Worker body cap', async () => {
+    expect(await sentCover(withPhoto(), Promise.resolve('A'.repeat(4_900_000)))).toBeNull();
+  });
+});
+
+describe('photoCover (038 D9)', () => {
+  it('sends a data:jpeg photo as is, without loading anything', async () => {
+    const load = vi.fn(async () => null);
+    const p = mkProject([{ ...baseSpot, photo: 'data:image/jpeg;base64,UEhPVE8=' }]);
+    expect(await photoCover(p, load)).toBe('UEhPVE8=');
+    expect(load).not.toHaveBeenCalled();
+  });
+  it('gives null when a photo file cannot be loaded', async () => {
+    const load = vi.fn(async () => null);
+    const p = mkProject([{ ...baseSpot, photo: '/stories/x/spot-photos/a.jpg' }]);
+    expect(await photoCover(p, load)).toBeNull();
+    expect(load).toHaveBeenCalledWith('/stories/x/spot-photos/a.jpg');
   });
 });

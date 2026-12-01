@@ -1,6 +1,7 @@
 import type { Project } from '../models/types';
 import { DEFAULT_CARD_OFFSET } from '../models/types';
 import { migrateProject } from './migrateProject';
+import { firstSpotPhoto, loadSpotPhoto } from './spotPhoto';
 
 /**
  * Compact a project for sharing: shorten keys, omit defaults.
@@ -226,22 +227,6 @@ export async function encodeShareLink(project: Project, targetPath?: string): Pr
 }
 
 /**
- * Extract the first photo in the project as a plain base64 string (stripping
- * the `data:image/...;base64,` prefix). Used as the Open Graph preview image
- * on backend shares so social media (LINE / Facebook / Twitter / Slack) can
- * render a real photo instead of a generic logo.
- *
- * Returns null when no spot has a photo; in that case the Worker falls back
- * to a static brand image.
- */
-function extractCoverBase64(project: Project): string | null {
-  const spotWithPhoto = project.spots.find((s) => s.photo);
-  if (!spotWithPhoto?.photo) return null;
-  const match = spotWithPhoto.photo.match(/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/);
-  return match ? match[2] : null;
-}
-
-/**
  * Decode a share link hash back to a Project.
  * Returns null if the hash is not a share link or decoding fails.
  */
@@ -343,7 +328,92 @@ const BACKEND_TIMEOUT_MS = 20000;
  * just a console warning now, so a future UI layer can surface it. */
 const SHARE_SIZE_WARN_BYTES = 4_500_000;
 
-export async function createBackendShare(project: Project): Promise<string> {
+/** 038 D4: same value as MAX_COVER_BYTES in cloudflare/share.worker.js. The
+ *  Worker silently drops a larger cover and serves the brand image instead,
+ *  so the frontend has to keep under it itself. */
+export const MAX_COVER_B64 = 400_000;
+/** 038 D4: the Worker rejects a body over 5MB (MAX_PAYLOAD_BYTES); past this
+ *  the cover is left out so the short link still goes through. */
+const MAX_HASH_PLUS_COVER = 4_900_000;
+/** 038 D3: how long a share click waits for the 3D cover before using the photo. */
+export const COVER_TIMEOUT_MS = 8000;
+const COVER_QUALITIES = [0.85, 0.75, 0.6];
+const JPEG_PREFIX = 'data:image/jpeg;base64,';
+
+/** 038 D4: JPEG base64 (no data: prefix) at the first quality under the Worker
+ *  cap, or null when none fits or the browser cannot encode JPEG. */
+export function encodeCoverJpeg(
+  canvas: HTMLCanvasElement,
+  encode: (c: HTMLCanvasElement, q: number) => string = (c, q) => c.toDataURL('image/jpeg', q),
+): string | null {
+  for (const q of COVER_QUALITIES) {
+    const url = encode(canvas, q);
+    if (!url.startsWith(JPEG_PREFIX)) return null;
+    const b64 = url.slice(JPEG_PREFIX.length);
+    if (b64.length <= MAX_COVER_B64) return b64;
+  }
+  return null;
+}
+
+/** 038 D3: the promise's value, or null once `ms` passes or it rejects. */
+export function withTimeout<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    p.then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      () => { clearTimeout(timer); resolve(null); },
+    );
+  });
+}
+
+/**
+ * 038 D9: the first spot photo as a JPEG base64 link preview (no data:
+ * prefix), or null. A data:jpeg photo goes as is; anything else (a 026 photo
+ * file path, PNG/WebP) is loaded, drawn on white, scaled to ≤ 1200 px and
+ * re-encoded, so the Worker's image/jpeg header is always right.
+ */
+export async function photoCover(
+  project: Project,
+  load: (src: string) => Promise<HTMLImageElement | null> = loadSpotPhoto,
+): Promise<string | null> {
+  const src = firstSpotPhoto(project);
+  if (!src) return null;
+  if (src.startsWith(JPEG_PREFIX)) {
+    const b64 = src.slice(JPEG_PREFIX.length);
+    return b64.length <= MAX_COVER_B64 ? b64 : null;
+  }
+  try {
+    const img = await load(src);
+    if (!img || !img.naturalWidth) return null;
+    const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return encodeCoverJpeg(canvas); // throws SecurityError on a tainted canvas
+  } catch (err) {
+    console.warn('[share] photo cover failed:', err);
+    return null;
+  }
+}
+
+/** Pick the cover to send: none when the body would pass the Worker cap. */
+function pickCover(hash: string, cover: string | null): string | null {
+  if (cover && hash.length + cover.length > MAX_HASH_PLUS_COVER) return null;
+  return cover;
+}
+
+/**
+ * 038: `cover`, when given, is a JPEG base64 to use as the link preview (the
+ * 3D view); null or a rejection falls back to the first spot photo.
+ */
+export async function createBackendShare(
+  project: Project,
+  cover?: Promise<string | null>,
+): Promise<string> {
   // Compress on the frontend, POST only the deflate-base64 hash + cover meta.
   // Three wins:
   //   (1) body shrinks ~3× vs sending raw compact JSON, so mobile Safari
@@ -352,8 +422,11 @@ export async function createBackendShare(project: Project): Promise<string> {
   //       free-tier CPU budget even for photo-heavy projects.
   //   (3) `name` + `cover` let the Worker render Open Graph previews with a
   //       real first-photo thumbnail on LINE / Facebook / Twitter / Slack.
-  const hash = await compressToBase64Hash(project, true);
-  const cover = extractCoverBase64(project);
+  const [hash, given] = await Promise.all([
+    compressToBase64Hash(project, true),
+    (cover ?? Promise.resolve(null)).catch(() => null),
+  ]);
+  const coverB64 = pickCover(hash, given ?? (await photoCover(project)));
 
   if (hash.length > SHARE_SIZE_WARN_BYTES) {
     console.warn(
@@ -370,7 +443,7 @@ export async function createBackendShare(project: Project): Promise<string> {
       body: JSON.stringify({
         hash,
         name: project.name || '',
-        cover, // null when no photo; Worker falls back to brand image
+        cover: coverB64, // null when no cover; Worker falls back to brand image
       }),
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });

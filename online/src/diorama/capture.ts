@@ -31,6 +31,8 @@ export interface ShotParams {
   year: number;
   eraMode: EraMode;
   activeIndex: number | null;
+  /** 038 D8: false leaves the ground layer transparent around the block (the caller paints the paper). */
+  backdrop?: false;
 }
 
 export interface Capturer {
@@ -218,7 +220,7 @@ function drawTags(o: CanvasRenderingContext2D, placed: PlacedTag[], tags: Map<nu
 }
 
 /** CSS "ellipse at 50% 40%" farthest-corner, drawn as a circle squashed to the frame. */
-function drawBackdrop(g: CanvasRenderingContext2D, w: number, h: number, light: LightId) {
+export function drawBackdrop(g: CanvasRenderingContext2D, w: number, h: number, light: LightId) {
   const [inner, outer] = LIGHT_BACKDROP[light];
   const cx = w / 2, cy = h * 0.4;
   const r = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
@@ -268,7 +270,7 @@ export function createCapturer(scene: Scene, project: Project): Capturer {
 
       // ground: the paper backdrop, then the GL frame (the layer filters act on)
       const [ground, g] = canvasOf(w, h);
-      drawBackdrop(g, w, h, p.light);
+      if (p.backdrop !== false) drawBackdrop(g, w, h, p.light);
       g.drawImage(glCanvas, 0, 0);
 
       // overlay: tags and labels on a transparent layer, sized in CSS px × dpr

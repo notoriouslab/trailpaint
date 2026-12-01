@@ -459,3 +459,13 @@
     gap: 20px;
   }
 }
+
+/* 038 D7: the story's 3D opening, next to the share button */
+.export-preview__start3d {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  margin: 4px 0 8px;
+  cursor: pointer;
+}

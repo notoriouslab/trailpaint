@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useProjectStore } from '../store/useProjectStore';
 import { renderExportCanvas, type ExportFormat, type CapturedMap } from '../utils/exportRenderer';
-import { createBackendShare } from '../utils/shareLink';
+import { createBackendShare, encodeCoverJpeg, withTimeout, COVER_TIMEOUT_MS } from '../utils/shareLink';
+import { isDioramaEligible, wantsDioramaCover } from '../../diorama/extent';
+import { hasWebGL2 } from '../../diorama/webgl';
 import { buildProjectEmbedHtml } from '../utils/embedCode';
 import { t } from '../../i18n';
 import type { CameraAction } from '../../diorama/exportShot';
@@ -96,6 +98,8 @@ export default function ExportWizard({
   const projectName = useProjectStore((s) => s.project.name);
   const showWatermark = useProjectStore((s) => s.watermark);
   const project = useProjectStore((s) => s.project);
+  const startView = useProjectStore((s) => s.project.startView);
+  const setStartView = useProjectStore((s) => s.setStartView);
   const hasData = spots.length > 0 || routes.length > 0;
 
   const [activeTab, setActiveTab] = useState<WizardTab>('image');
@@ -211,7 +215,31 @@ export default function ExportWizard({
     }
   }, [shown, view, format, showWatermark, routes, projectName, isMapMode]);
 
+  // 038 D3/D7: shoot the 3D link preview ahead of the click, once per window,
+  // as soon as the share pane is open and the story opens in 3D. Kept when the
+  // box is unticked (the scene does not change while this window is open).
+  const coverRef = useRef<Promise<string | null> | null>(null);
+  useEffect(() => {
+    const p = useProjectStore.getState().project;
+    if (activeTab !== 'interop' || !hasData || coverRef.current) return;
+    if (!wantsDioramaCover(p, isMapMode, hasWebGL2())) return;
+    coverRef.current = import('../../diorama/exportShot')
+      .then((m) => m.shootShareCover(p))
+      .then((c) => encodeCoverJpeg(c))
+      .catch((err: unknown) => {
+        console.warn('[share] 3D cover failed:', err);
+        return null;
+      });
+  }, [activeTab, hasData, isMapMode, startView]);
+
+  // 038 D3: a ref, not just state, so a second click in the same frame cannot start a second backend request
+  const sharingRef = useRef(false);
+  const [sharing, setSharing] = useState(false);
+
   const handleCopyShareLink = useCallback(async () => {
+    if (sharingRef.current) return;
+    sharingRef.current = true;
+    setSharing(true);
     // Call the backend exactly once per click and share the Promise across
     // both clipboard paths. Why: calling `createBackendShare` twice (once in
     // the ClipboardItem path, then again in the await fallback) would have
@@ -224,7 +252,19 @@ export default function ExportWizard({
     // is spent. ClipboardItem lets us synchronously enqueue the write inside
     // the gesture and wait for the promise to resolve before the browser
     // actually touches the clipboard. Chrome/Firefox honour this shape too.
-    const urlPromise = createBackendShare(project);
+    const cover = coverRef.current && wantsDioramaCover(project, isMapMode, hasWebGL2())
+      ? withTimeout(coverRef.current, COVER_TIMEOUT_MS)
+      : undefined;
+    const urlPromise = createBackendShare(project, cover);
+    // Unlock once the link is settled (either way), not after the clipboard
+    // write: a clipboard write that never settles must not leave the button
+    // disabled for good. then(f, f) rather than finally() so a rejection is
+    // not re-thrown into an unhandled promise (the try below handles it).
+    const unlock = () => {
+      sharingRef.current = false;
+      setSharing(false);
+    };
+    urlPromise.then(unlock, unlock);
     try {
       if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         try {
@@ -248,7 +288,7 @@ export default function ExportWizard({
       console.error('Share link failed:', err);
       showToast(t('export.preview.shortFailed'));
     }
-  }, [project, showToast]);
+  }, [project, isMapMode, showToast]);
 
   // Close on Escape
   useEffect(() => {
@@ -417,12 +457,22 @@ export default function ExportWizard({
                 <div className="export-interop-col">
                   <h3 className="export-preview__pane-title">{t('export.interop.shareTitle')}</h3>
                   <p className="export-preview__desc">{t('export.interop.shareDesc')}</p>
+                  {isMapMode && hasData && isDioramaEligible(project, hasWebGL2()) && (
+                    <label className="export-preview__start3d">
+                      <input
+                        type="checkbox"
+                        checked={startView === '3d'}
+                        onChange={(e) => setStartView(e.target.checked ? '3d' : undefined)}
+                      />
+                      {t('editor.diorama.startView')}
+                    </label>
+                  )}
                   <button
                     className="export-preview__btn"
                     onClick={handleCopyShareLink}
-                    disabled={!hasData}
+                    disabled={!hasData || sharing}
                   >
-                    🔗 {t('export.preview.shareLink')}
+                    🔗 {sharing ? t('export.preview.sharing') : t('export.preview.shareLink')}
                   </button>
                   <button
                     className="export-preview__btn"

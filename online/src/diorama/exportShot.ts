@@ -10,3 +10,4 @@ export type { CameraAction, CameraState } from './cameraControl';
 export { LIGHT_ORDER, readLightPref } from './lightPresets';
 export type { LightId } from './lightPresets';
 export { readLabelPref } from './labelPref';
+export { shootShareCover } from './shareCover';

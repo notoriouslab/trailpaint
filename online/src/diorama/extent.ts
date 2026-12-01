@@ -57,6 +57,14 @@ export function isDioramaEligible(project: Project, hasWebGL2: boolean): boolean
 }
 
 /**
+ * 038 D1: share the 3D view as the link preview only when the story opens in
+ * 3D (037 startView), the editor is on a map base, and the 3D view can run.
+ */
+export function wantsDioramaCover(project: Project, isMapMode: boolean, webgl2: boolean): boolean {
+  return project.startView === '3d' && isMapMode && isDioramaEligible(project, webgl2);
+}
+
+/**
  * D7 block coordinates: local equirectangular around the centre, u east and
  * v south, both 0..1 across the block. DEM sampling, land mask, route and
  * pins all go through this one mapping.

@@ -14,6 +14,7 @@ import {
   isDioramaEligible,
   pickDemZoom,
   toBlockUV,
+  wantsDioramaCover,
 } from './extent';
 
 const ROOT = resolve(__dirname, '../../..');
@@ -103,6 +104,28 @@ describe('isDioramaEligible (D6)', () => {
     const p = load('stories/passion-week/passion.trailpaint.json');
     expect(isDioramaEligible(p, true)).toBe(true);
     expect(isDioramaEligible(p, false)).toBe(false);
+  });
+});
+
+describe('wantsDioramaCover (038 D1)', () => {
+  const p = (): Project => ({ ...load('stories/passion-week/passion.trailpaint.json'), startView: '3d' });
+  it('is true when the story opens in 3D on a map and the 3D view can run', () => {
+    expect(wantsDioramaCover(p(), true, true)).toBe(true);
+  });
+  it('is false without startView 3d', () => {
+    const q = p();
+    delete q.startView;
+    expect(wantsDioramaCover(q, true, true)).toBe(false);
+  });
+  it('is false on an image base', () => {
+    expect(wantsDioramaCover(p(), false, true)).toBe(false);
+  });
+  it('is false without WebGL2', () => {
+    expect(wantsDioramaCover(p(), true, false)).toBe(false);
+  });
+  it('is false when the block is too large', () => {
+    const far = { ...project([spot('a', 23, 120), spot('b', 25, 122)]), startView: '3d' as const };
+    expect(wantsDioramaCover(far, true, true)).toBe(false);
   });
 });
 
